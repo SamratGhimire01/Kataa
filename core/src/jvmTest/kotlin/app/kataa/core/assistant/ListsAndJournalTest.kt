@@ -816,6 +816,13 @@ class ListsAndJournalTest {
         assertTrue(live().none { it.startsWith("Do not remind") })
     }
 
+    @Test fun guideFindings() {
+        core.assistant.followUp(assertIs<Reply.ListeningForList>(say("write my to do list")), "buy milk, call the plumber and pay the electricity bill that's it", ctx())
+        assertEquals(3, list(say("what's left on my list")).list.left.size)
+        assertEquals(listOf("Buy milk"), list(say("I bought milk")).items.map { it.body })
+        assertEquals(listOf("Call the plumber"), list(say("I called the plumber")).items.map { it.body })
+    }
+
     /** 16: a database made by an earlier v2 build (journal_days without entry_count) is upgraded, and the journal works. */
     @Test fun upgradesV2Journal() {
         val path = java.nio.file.Files.createTempDirectory("kataa").resolve("t.db").toString()

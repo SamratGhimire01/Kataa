@@ -685,6 +685,17 @@ class Assistant(private val core: KataaCore) {
         return core.memories.recent(limit = 400).firstOrNull { (kind == null || it.kind == kind) && IntentParser.sameKey(it.body) == key }
     }
 
+    /** "I bought milk" with "Buy milk" on today's list: tick it. Null when no open item matches. */
+    private fun tickFromLog(raw: String, ctx: AssistantContext): Reply? {
+        val text = Text.stripFillers(Text.normalize(raw))
+        val m = Regex("^(?:i|we) (?:just |already |have |have just )*(.+)$").find(text) ?: return null
+        val key = IntentParser.factKey(m.groupValues[1]) ?: return null
+        val today = Instant.fromEpochMilliseconds(ctx.nowMs).toLocalDateTime(ctx.timeZone).date
+        val listKey = ListKey.day(today)
+        val item = core.lists.items(listKey).firstOrNull { !it.done && IntentParser.factKey(it.body) == key } ?: return null
+        return setTaskDone(item, true, listKey, ctx)
+    }
+
     private fun save(raw: String, u: Understanding.Save, ctx: AssistantContext, confirmed: Boolean = false): Reply {
         // Spoken passwords are shown back for a yes (voice mishears letters and digits); typed ones are exact.
         if (u.secret != null && !confirmed && ctx.source == Source.VOICE) {
@@ -703,6 +714,8 @@ class Assistant(private val core: KataaCore) {
                 return Reply.Replaced(old, m)
             }
         }
+        // "I bought milk": ticks "Buy milk" on today's list (and is kept as a log too).
+        val ticked = if (u.secret == null && !u.replacesOld && Regex("^(?:i|we) ").containsMatchIn(Text.normalize(raw))) tickFromLog(raw, ctx) else null
         // Logs ("I took my meds") repeat on purpose; everything else is stored once.
         val isLog = u.kind == MemoryKind.FACT && !u.replacesOld
         if (!isLog) duplicateOf(u.body)?.let { return Reply.AlreadySaved(it) }
@@ -714,6 +727,7 @@ class Assistant(private val core: KataaCore) {
             ),
         )
         setLast(m.id)
+        ticked?.let { return it }
         return Reply.Saved(m)
     }
 
