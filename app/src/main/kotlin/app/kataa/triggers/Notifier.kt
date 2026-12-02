@@ -38,9 +38,11 @@ object Notifier {
         val id = alert.key.hashCode()
         val ids = alert.reminders.map { it.id }.toLongArray()
         val timeBased = alert.reminders.all { it.type == ReminderType.TIME }
-        // Alarms and nags ring like an alarm clock (or every time reminder, if the person chose that).
-        val ring = alert.reminders.any { it.type == ReminderType.TIME } && (alert.ring || app.kataa.ui.Look.ringAll(context))
-        if (ring && runCatching { RingService.start(context, alert.title, alert.text, ids) }.isSuccess) return
+        // Every reminder shows a full-screen card and vibrates or rings (by the phone's silent / vibrate / normal switch), and keeps
+        // asking until Done or Snooze, so swiping the notification away does not lose it. Time reminders ring; place reminders buzz once.
+        val isTime = alert.reminders.any { it.type == ReminderType.TIME }
+        val loud = !isTime || alert.ring || app.kataa.ui.Look.ringAll(context)
+        if (loud && runCatching { RingService.start(context, alert.title, alert.text, ids, place = !isTime) }.isSuccess) return
         val b = builder(context, CH_REMINDERS)
             .setContentTitle(alert.title)
             .setContentText(alert.text.lineSequence().first())

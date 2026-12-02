@@ -128,6 +128,15 @@ class FoundationTest {
             for (v in saves.values) assertFalse(app.kataa.core.memory.Secrets.masked(m.body).contains(v))
     }
 
+    @Test fun timeOrPlaceFiresOnlyOnce() {
+        Features.extras = true
+        val home = core.places.save("home", 27.7, 85.3)
+        core.assistant.handle("remind me to do homework when i am at home at 8:30 pm", ctx())
+        val arrive = core.triggers.onPlace(home.id, exit = false, clock.now)
+        assertTrue(arrive != null)
+        assertEquals(null, core.triggers.nextWakeAt(), "the 8:30 reminder is cancelled once the place one fired")
+    }
+
     @Test fun unclearSentenceIsLogged() {
         val session = KataaSession(core = { core }, speech = FakeSpeech(), context = { AssistantContext(clock.now, tz, null) }, runOnCore = { it() })
         session.type("hmm")

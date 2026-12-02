@@ -59,13 +59,13 @@ enum class Look(
         fun save(context: Context, look: Look) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("look", look.id).apply()
 
-        /** Google's online voice recognizer when there is internet. Off by default (audio stays on the phone); the Settings row says plainly that Google hears the audio. */
-        fun onlineVoice(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("online_voice", false)
+        /** Google's online voice recognizer when there is internet. On by default for accuracy and speed; the Settings row says plainly that Google hears the audio. */
+        fun onlineVoice(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("online_voice", true)
         fun setOnlineVoice(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("online_voice", on).apply()
         }
         /** Ring like an alarm for every time reminder, not only alarms and nags. */
-        fun ringAll(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_all", false)
+        fun ringAll(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_all", true)
         fun setRingAll(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_all", on).apply()
         }

@@ -49,6 +49,7 @@ import app.kataa.core.memory.Secrets
 import app.kataa.core.model.MemoryEdit
 import app.kataa.core.Features
 import app.kataa.triggers.Reliability
+import app.kataa.triggers.RingService
 import app.kataa.core.model.Category
 import app.kataa.core.model.Memory
 import app.kataa.core.model.MemoryKind
@@ -1311,6 +1312,9 @@ class MainActivity : ComponentActivity() {
             Reliability.problems(this).firstOrNull()?.let { runCatching { startActivity(it.fix) } }
         })
         list.addView(checkText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(settingsRow("Test the alarm now", "Rings right now the way a reminder will: sound, vibration and a full-screen card. Follows your silent / vibrate switch.") {
+            runCatching { RingService.start(this, "Test alarm", "This is how your reminders will ring.", LongArray(0)) }
+        })
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(ui.text(16f, 600).apply { text = "Ring for every reminder" }, LinearLayout.LayoutParams(0, -2, 1f))

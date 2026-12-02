@@ -183,10 +183,8 @@ class AndroidSpeechEngine private constructor(private val context: Context, priv
         /** Picks the recognizer's best guess, unless a close alternative is made of much more likely words. */
         internal fun best(guesses: List<String>): String {
             if (guesses.isEmpty()) return ""
-            fun score(g: String) = g.lowercase().split(Regex("[^a-z']+")).count { it in LIKELY }
-            val top = guesses.first()
-            val alt = guesses.drop(1).take(4).filter { it.split(' ').size == top.split(' ').size }.maxByOrNull(::score)
-            return if (alt != null && score(alt) > score(top)) alt else top
+            // The guess Kataa can actually understand wins (a dropped hour or a mangled "remind me" loses); ties keep the first.
+            return app.kataa.core.nlu.SpeechFixes.pick(guesses, System.currentTimeMillis(), kotlinx.datetime.TimeZone.currentSystemDefault())
         }
 
         /** The last raw SpeechRecognizer error code, shown in the "couldn't catch that" message. */

@@ -211,9 +211,20 @@ class KataaSession(
         }
     }
 
-    private fun handleOnCore(text: String, voice: Boolean) {
+    private var vocab: List<String> = emptyList()
+    private var vocabAt = 0L
+
+    private fun vocabulary(c: KataaCore): List<String> {
+        val now = context().nowMs
+        if (vocabAt == 0L || now - vocabAt > 10 * 60_000L) { vocab = runCatching { c.places.vocabulary() }.getOrDefault(vocab); vocabAt = now }
+        return vocab
+    }
+
+    private fun handleOnCore(text0: String, voice: Boolean) {
         run {
             val c = core()
+            // Spoken text is repaired first: Kataa's own phrases, and shop and place names matched by sound.
+            val text = if (voice) app.kataa.core.nlu.SpeechFixes.fix(text0, if (app.kataa.core.diag.Diagnostics.looksPrivate(text0)) emptyList() else vocabulary(c)) else text0
             val ctx = context().let { if (voice) it.copy(source = app.kataa.core.model.Source.VOICE) else it.copy(source = app.kataa.core.model.Source.TEXT) }
             val previous = awaiting
             // The same words twice within a few seconds (a double tap, the live text and the final text both
@@ -224,7 +235,10 @@ class KataaSession(
                 _state.value = KataaState.Done(text, lastReply!!)
                 return@run
             }
+            val t0 = ctx.nowMs.let { kotlin.time.TimeSource.Monotonic.markNow() }
             var reply = if (previous != null) c.assistant.followUp(previous, text, ctx) else c.assistant.handle(text, ctx)
+            val tookMs = t0.elapsedNow().inWholeMilliseconds
+            if (tookMs > 1500) c.diagnostics.log("SLOW", "understanding took $tookMs ms")
             if (reply == Reply.NeedsLocation) {
                 // "this is Big Mart" with no recent fix: get one now and try again.
                 freshLocation?.invoke()?.let { loc -> reply = c.assistant.handle(text, ctx.copy(location = loc)) }

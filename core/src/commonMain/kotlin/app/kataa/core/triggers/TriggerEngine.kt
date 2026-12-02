@@ -96,6 +96,10 @@ class TriggerEngine(private val core: KataaCore) {
     fun notNow(reminderId: Long) = core.reminders.rearm(reminderId)
 
     private fun fire(r: Reminder, nowMs: Long) {
+        // "At 8:30 or when I get home": once one of the two has fired, the other must not remind about the same thing again.
+        if (r.rrule == null && !r.persistent) {
+            core.db.execute("UPDATE reminders SET status = 'DONE' WHERE memory_id = ? AND id <> ? AND status = 'SCHEDULED' AND rrule IS NULL", r.memoryId, r.id)
+        }
         val next = if (r.type == ReminderType.TIME && r.rrule != null && r.fireAt != null) {
             Recurrence.next(r.fireAt, r.rrule, r.tz?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault(), afterMs = nowMs)
         } else null

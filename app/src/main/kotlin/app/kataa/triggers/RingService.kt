@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -29,6 +30,8 @@ class RingService : Service() {
     private val ids = linkedSetOf<Long>()
     private val lines = linkedSetOf<String>()
     private var title = "Reminder"
+    private var place = false
+    private var cycle = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,13 +40,14 @@ class RingService : Service() {
         intent?.getLongArrayExtra("ids")?.forEach { ids += it }
         intent?.getStringExtra("text")?.let { lines += it }
         title = intent?.getStringExtra("title") ?: title
+        place = intent?.getBooleanExtra("place", false) ?: false
         Notifier.ensureChannels(this)
         val n = notification()
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(NOTIFICATION_ID, n)
-        startSound()
+        cycle = 0
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ stopRinging(keepNotification = true) }, MAX_RING_MS)
+        ringCycle()
         return START_NOT_STICKY
     }
 
@@ -67,8 +71,38 @@ class RingService : Service() {
             .build()
     }
 
+    /**
+     * Rings for a while, rests, rings again (4 rounds, about 10 minutes) until Done or Snooze, so clearing the
+     * notification or missing the first ring does not lose the reminder. Place reminders ring once, shorter.
+     */
+    private fun ringCycle() {
+        // Each new round shows the card again (a re-posted notification re-opens the full-screen intent).
+        if (cycle > 0) runCatching { getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification()) }
+        startSound()
+        val ringMs = if (place) PLACE_RING_MS else RING_MS
+        handler.postDelayed({
+            silence()
+            cycle++
+            if (place || cycle >= MAX_CYCLES) stopRinging(keepNotification = true)
+            else handler.postDelayed({ ringCycle() }, REST_MS)
+        }, ringMs)
+    }
+
+    private fun silence() {
+        runCatching { player?.stop() }; runCatching { player?.release() }; player = null
+        runCatching { vibrator().cancel() }
+    }
+
+    private fun vibrator(): Vibrator =
+        if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+
     private fun startSound() {
         if (player != null) return
+        // The phone's switch decides: normal = sound and vibration, vibrate = vibration only, silent = silence
+        // (the full-screen card and the notification still show).
+        val mode = getSystemService(AudioManager::class.java).ringerMode
+        if (mode == AudioManager.RINGER_MODE_SILENT) return
+        if (mode == AudioManager.RINGER_MODE_VIBRATE) { vibrate(); return }
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -80,35 +114,37 @@ class RingService : Service() {
                 prepare(); start()
             }
         }.getOrNull()
+        vibrate()
+    }
+
+    private fun vibrate() {
         runCatching {
-            val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
-            v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 400), 0), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            vibrator().vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 400), 0), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
         }
     }
 
     private fun stopRinging(keepNotification: Boolean = false) {
         handler.removeCallbacksAndMessages(null)
-        runCatching { player?.stop() }; runCatching { player?.release() }; player = null
-        runCatching {
-            val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
-            v.cancel()
-        }
+        silence()
         if (!keepNotification) sendBroadcast(Intent(ACTION_STOPPED).setPackage(packageName))
         stopForeground(if (keepNotification) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    override fun onDestroy() { stopRinging(); super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacksAndMessages(null); silence(); super.onDestroy() }
 
     companion object {
         const val ACTION_STOPPED = "app.kataa.action.RING_STOPPED"
         const val ACTION_STOP = "app.kataa.action.STOP_RING"
         const val NOTIFICATION_ID = 4242
-        private const val MAX_RING_MS = 2 * 60 * 1000L
+        private const val RING_MS = 60 * 1000L
+        private const val PLACE_RING_MS = 20 * 1000L
+        private const val REST_MS = 2 * 60 * 1000L
+        private const val MAX_CYCLES = 4
 
-        fun start(context: Context, title: String, text: String, ids: LongArray) {
+        fun start(context: Context, title: String, text: String, ids: LongArray, place: Boolean = false) {
             context.startForegroundService(
-                Intent(context, RingService::class.java).putExtra("title", title).putExtra("text", text).putExtra("ids", ids),
+                Intent(context, RingService::class.java).putExtra("title", title).putExtra("text", text).putExtra("ids", ids).putExtra("place", place),
             )
         }
 
