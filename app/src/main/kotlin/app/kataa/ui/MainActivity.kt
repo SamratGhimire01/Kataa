@@ -256,8 +256,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyScreenSecurity()
-        if (walkResume) { walkResume = false; main.post { askReminderPermissions(next = true) } }
         if (Look.appLock(this) && !(appUnlocked && System.currentTimeMillis() < unlockedUntil)) { lockScreen(); return }
+        if (walkResume) { walkResume = false; main.post { askReminderPermissions(next = true) } }
         refreshHome()
         app.ensureMind()
         welcomeOrCheck()
