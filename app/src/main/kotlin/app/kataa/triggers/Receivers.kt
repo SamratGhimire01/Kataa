@@ -71,12 +71,14 @@ class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val notification = intent.getIntExtra("notification", 0)
         Notifier.cancel(context, notification)
+        if (notification == RingService.NOTIFICATION_ID) RingService.stop(context)
+        val minutes = intent.getIntExtra("minutes", 0)
         onCore(context) { app ->
             val t = app.cores.core.triggers
             val ids = intent.getLongArrayExtra("ids") ?: LongArray(0)
             when (intent.action) {
                 DONE -> ids.forEach(t::done)
-                SNOOZE -> ids.forEach { t.snooze(it, System.currentTimeMillis() + 60 * 60 * 1000) }
+                SNOOZE -> ids.forEach { t.snooze(it, System.currentTimeMillis() + (if (minutes > 0) minutes else 60) * 60 * 1000L) }
                 NOT_NOW -> ids.forEach(t::notNow)
                 SET_BT_ALIAS -> {
                     val alias = intent.getStringExtra("alias") ?: return@onCore

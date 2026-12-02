@@ -39,10 +39,21 @@ object Triggers {
         )
         val next = app.cores.core.triggers.nextWakeAt()
         if (next == null) { am.cancel(pi); return }
-        // Exact when allowed (the user grants "Alarms & reminders" once); otherwise within a few minutes.
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+        // An alarm-clock alarm: Android runs it on time even in Doze and shows the alarm icon. It needs "Alarms & reminders".
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(next, openAppIntent(context)), pi)
+        } else {
+            // Never silent: schedule the best we can, write it in the diagnostics, and tell the person how to fix it.
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+            app.cores.core.diagnostics.log("BLOCKED", "exact alarms not allowed; reminder may be late")
+            Notifier.exactAlarmNeeded(context)
+        }
     }
+
+    private fun openAppIntent(context: Context) = PendingIntent.getActivity(
+        context, 0, Intent(context, app.kataa.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE,
+    )
 
     /**
      * Re-plans geofences around [where] (or the last known location). Needs fine + background location;

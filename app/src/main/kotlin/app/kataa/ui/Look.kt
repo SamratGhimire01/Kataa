@@ -64,6 +64,11 @@ enum class Look(
         fun setOnlineVoice(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("online_voice", on).apply()
         }
+        /** Ring like an alarm for every time reminder, not only alarms and nags. */
+        fun ringAll(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_all", false)
+        fun setRingAll(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_all", on).apply()
+        }
         fun speakReplies(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("speak", true)
         fun setSpeakReplies(context: Context, on: Boolean) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("speak", on).apply()

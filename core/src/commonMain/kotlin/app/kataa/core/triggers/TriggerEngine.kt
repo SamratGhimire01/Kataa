@@ -19,7 +19,10 @@ data class Alert(
     val memories: List<Memory>,
     /** Keeps coming back until marked done. */
     val persistent: Boolean,
-)
+) {
+    /** Alarms and "nag until done" reminders ring like an alarm clock (sound in silent mode, full-screen); others are notifications. */
+    val ring: Boolean get() = persistent
+}
 
 /**
  * Turns OS events (alarm fired, arrived at a place, car connected) into notifications, and keeps
@@ -41,6 +44,8 @@ class TriggerEngine(private val core: KataaCore) {
     fun onAlarm(nowMs: Long): List<Alert> = core.db.transaction {
         core.reminders.dueTimeReminders(nowMs).mapNotNull { r ->
             val m = core.memories.get(r.memoryId) ?: return@mapNotNull null
+            // How late was it? Over 2 minutes is flagged LATE in the diagnostics log.
+            (r.snoozeUntil ?: r.fireAt)?.let { core.diagnostics.reminderFired(r.id, it, nowMs) }
             fire(r, nowMs)
             Alert("r${r.id}", title(r), m.body, listOf(r), listOf(m), r.persistent)
         }

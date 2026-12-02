@@ -95,6 +95,22 @@ class FoundationTest {
         assertIs<Reply.NothingToUndo>((session.state.value as KataaState.Done).reply)
     }
 
+    @Test fun alarmsRingNormalRemindersDoNotAndLateOnesAreLogged() {
+        Features.extras = true
+        core.assistant.handle("wake me up at 6 am", ctx())
+        core.assistant.handle("remind me tomorrow at 7 pm to call mom", ctx())
+        val alarmAt = core.triggers.nextWakeAt()!!
+        val alerts = core.triggers.onAlarm(alarmAt + 5 * 60_000L)
+        assertEquals(1, alerts.size)
+        assertTrue(alerts.single().ring)
+        assertEquals(1L, core.diagnostics.count(Diagnostics.KIND_LATE))
+        core.triggers.done(alerts.single().reminders.single().id) // stop the alarm's nagging
+        val later = core.triggers.onAlarm(core.triggers.nextWakeAt()!! + 20_000L)
+        assertEquals(1, later.size)
+        assertFalse(later.single().ring)
+        assertEquals(1L, core.diagnostics.count(Diagnostics.KIND_FIRED))
+    }
+
     @Test fun unclearSentenceIsLogged() {
         val session = KataaSession(core = { core }, speech = FakeSpeech(), context = { AssistantContext(clock.now, tz, null) }, runOnCore = { it() })
         session.type("hmm")

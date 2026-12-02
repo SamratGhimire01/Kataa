@@ -48,6 +48,7 @@ import app.kataa.core.nlu.Text
 import app.kataa.core.memory.Secrets
 import app.kataa.core.model.MemoryEdit
 import app.kataa.core.Features
+import app.kataa.triggers.Reliability
 import app.kataa.core.model.Category
 import app.kataa.core.model.Memory
 import app.kataa.core.model.MemoryKind
@@ -1210,6 +1211,22 @@ class MainActivity : ComponentActivity() {
         list.addView(settingsRow("Share diagnostics", "A short log kept only on this phone: sentences Kataa didn't understand and how late reminders were. Nothing is sent unless you share it.") { shareDiagnostics() })
         sectionTitle("Reminders")
         list.addView(settingsRow("My places", "Pin home, gym or any place on the map, with how close counts") { startActivity(MapActivity.intent(this)) })
+        val checkText = ui.text(13.5f, 500, look.dim).apply { text = Reliability.summary(this@MainActivity) }
+        list.addView(settingsRow("Reminder check", "Is this phone set up so reminders ring on time? Tap to fix the first problem.") {
+            Reliability.problems(this).firstOrNull()?.let { runCatching { startActivity(it.fix) } }
+        })
+        list.addView(checkText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text(16f, 600).apply { text = "Ring for every reminder" }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Switch(this@MainActivity).apply {
+                isChecked = Look.ringAll(this@MainActivity)
+                thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                setOnCheckedChangeListener { _, on -> Look.setRingAll(this@MainActivity, on) }
+            })
+        }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+        list.addView(ui.text(13.5f, 500, look.dim).apply { text = "Alarms and \"keep reminding me\" reminders always ring like an alarm clock, even on silent. Turn this on to ring for every timed reminder." },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
         list.addView(settingsRow("Allow reminders", "Notifications, exact alarms, and location for store reminders") { askReminderPermissions(next = false) })
         sectionTitle("Backup")
         list.addView(settingsRow("Backup and restore", "Save an encrypted backup or restore one") {
