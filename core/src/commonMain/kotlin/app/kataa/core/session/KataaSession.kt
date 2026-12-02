@@ -234,7 +234,7 @@ class KataaSession(
                 r is Reply.PickTime || (r is Reply.NotFound && r.askFor != null) ||
                 r is Reply.ListeningForIdea || r is Reply.ListeningForList || r is Reply.ListeningForJournal
             awaiting = if (reply is Reply.Several) (reply as Reply.Several).replies.lastOrNull(::asks) else reply.takeIf(::asks)
-            if (previous == null) { lastKey = key; lastAtMs = ctx.nowMs; lastReply = reply.takeIf { awaiting == null } }
+            if (previous == null) { lastKey = key; lastAtMs = ctx.nowMs; lastReply = reply.takeIf { awaiting == null && isPlainSave(it) } }
             noteForDiagnostics(c, reply, text)
             _state.value = KataaState.Done(text, reply)
             // Embedding and categories happen after the answer is on screen; a failure there must not
@@ -246,6 +246,9 @@ class KataaSession(
     private var lastKey: String? = null
     private var lastAtMs: Long = 0
     private var lastReply: Reply? = null
+
+    /** Only plain saves and answers are safe to show again; cancel, undo and corrections must run every time they are said. */
+    private fun isPlainSave(r: Reply) = r is Reply.Saved || r is Reply.AlreadySaved || r is Reply.Answer || r is Reply.PlaceSaved || r is Reply.ReminderSet
 
     private fun noteForDiagnostics(c: KataaCore, reply: Reply, text: String) {
         val d = app.kataa.core.diag.Diagnostics

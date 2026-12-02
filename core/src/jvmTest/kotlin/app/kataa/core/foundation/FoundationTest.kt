@@ -81,6 +81,20 @@ class FoundationTest {
         assertEquals(1L, core.diagnostics.count(Diagnostics.KIND_DUPLICATE))
     }
 
+    @Test fun moreSecretWordsAreNeverLogged() {
+        for (t in listOf("no, my locker code is 4455", "correct my wifi key to hunter2", "my pass code is 9912", "my passwords are x"))
+            assertTrue(Diagnostics.looksPrivate(t), t)
+    }
+
+    @Test fun undoTwiceRunsTwice() {
+        Features.extras = true
+        val session = KataaSession(core = { core }, speech = FakeSpeech(), context = { AssistantContext(clock.now, tz, null) }, runOnCore = { it() })
+        session.type("my passport is in the top drawer")
+        session.type("undo")
+        session.type("undo")
+        assertIs<Reply.NothingToUndo>((session.state.value as KataaState.Done).reply)
+    }
+
     @Test fun unclearSentenceIsLogged() {
         val session = KataaSession(core = { core }, speech = FakeSpeech(), context = { AssistantContext(clock.now, tz, null) }, runOnCore = { it() })
         session.type("hmm")

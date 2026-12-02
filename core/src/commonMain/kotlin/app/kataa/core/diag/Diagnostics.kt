@@ -69,7 +69,7 @@ class Diagnostics(private val db: SqlDriver, private val clock: TimeSource) {
         const val KIND_SCHEDULED = "SCHEDULED"
         const val KIND_BLOCKED = "BLOCKED"
 
-        private val PRIVATE_WORDS = Regex("\\b(?:password|passcode|passwd|pin|otp|cvv|secret|login|credentials?|card number|account number)\\b", RegexOption.IGNORE_CASE)
+        private val PRIVATE_WORDS = Regex("\\b(?:passwords?|pass ?codes?|passwd|pins?|pin (?:code|number)|otp|cvv|secrets?|logins?|credentials?|card number|account number|pattern lock|lock code|locker code|locker|combination|wifi key|wi-fi key|key is|code is|code to)\\b", RegexOption.IGNORE_CASE)
         fun looksPrivate(text: String): Boolean = PRIVATE_WORDS.containsMatchIn(text)
     }
 }
