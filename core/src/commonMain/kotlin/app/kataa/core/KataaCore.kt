@@ -48,6 +48,7 @@ class KataaCore(
     val places = PlaceRepository(db, clock)
     val reminders = ReminderRepository(db, clock)
     val geofences = GeofencePlanner(db, clock)
+    val diagnostics = app.kataa.core.diag.Diagnostics(db, clock)
     val backup = BackupService(db, clock)
     val lists = app.kataa.core.lists.TaskLists(db, clock, ids)
     val journal = app.kataa.core.journal.Journal(db, memories, clock)

@@ -13,7 +13,7 @@ package app.kataa.core.db
  * - Trashing a memory cancels its pending reminders.
  */
 object Schema {
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** Created separately because its dimension depends on the active embedding model. */
     fun createVectorTable(dimension: Int): String {
@@ -311,5 +311,18 @@ object Schema {
         UPDATE journal_days SET entry_count = (SELECT count(*) FROM journal_entries j JOIN memories m ON m.id = j.memory_id
                                                WHERE j.day = journal_days.day AND m.deleted_at IS NULL)
         """.trimIndent(),
+    )
+
+    /** v4: the on-phone diagnostics log (what was understood, what was not, how late reminders fired). Never holds secrets. */
+    val v4: List<String> = listOf(
+        """
+        CREATE TABLE IF NOT EXISTS diag_events (
+            id      INTEGER PRIMARY KEY,
+            at      INTEGER NOT NULL,
+            kind    TEXT NOT NULL,
+            detail  TEXT NOT NULL DEFAULT ''
+        )
+        """.trimIndent(),
+        "CREATE INDEX IF NOT EXISTS idx_diag_at ON diag_events(at)",
     )
 }

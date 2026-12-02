@@ -27,6 +27,7 @@ object Migrations {
             if (version < 3 && db.queryLong("SELECT count(*) FROM pragma_table_info('journal_days') WHERE name = 'entry_count'") == 0L) {
                 Schema.v3.forEach { db.execute(it) }
             }
+            if (version < 4) Schema.v4.forEach { db.execute(it) }
             if (version < Schema.VERSION) db.execute("PRAGMA user_version = ${Schema.VERSION}")
             ensureEmbedderMatches(db, embedder)
         }

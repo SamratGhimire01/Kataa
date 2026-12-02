@@ -338,6 +338,7 @@ class Assistant(private val core: KataaCore) {
     }
 
     private fun byRules(u: Understanding, raw: String, ctx: AssistantContext): Reply {
+        if (!app.kataa.core.Features.extras) frozenFallback(u, raw, ctx)?.let { return it }
         return when (u) {
             is Understanding.Save -> save(raw, u, ctx)
             is Understanding.Remind -> remind(raw, u, ctx)
@@ -359,6 +360,18 @@ class Assistant(private val core: KataaCore) {
             Understanding.Timeline -> Reply.Timeline
             is Understanding.Unclear -> Reply.NeedsClarification(raw)
         }
+    }
+
+    /**
+     * Frozen extras (see [app.kataa.core.Features]): lists, journal, ideas, categories and the timeline are hidden.
+     * Asking about them becomes a plain search; telling Kataa something about them is kept as a note. Never lost.
+     */
+    private fun frozenFallback(u: Understanding, raw: String, ctx: AssistantContext): Reply? = when (u) {
+        is Understanding.BrowseCategory, is Understanding.ShowJournal, Understanding.Timeline, is Understanding.ListQuestion -> askText(raw, ctx)
+        Understanding.StartIdea, is Understanding.OpenList, is Understanding.AddToList, is Understanding.Journal,
+        is Understanding.CreateCategory, is Understanding.Tick, is Understanding.RemoveFromList ->
+            save(raw, Understanding.Save(IntentParser.saveBody(raw), MemoryKind.NOTE, null, null), ctx)
+        else -> null
     }
 
     private fun reparseWithoutLists(raw: String, ctx: AssistantContext): Understanding {

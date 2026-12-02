@@ -216,6 +216,14 @@ class KataaSession(
             val c = core()
             val ctx = context().let { if (voice) it.copy(source = app.kataa.core.model.Source.VOICE) else it.copy(source = app.kataa.core.model.Source.TEXT) }
             val previous = awaiting
+            // The same words twice within a few seconds (a double tap, the live text and the final text both
+            // arriving) are one request: show the first answer again and save nothing new.
+            val key = app.kataa.core.nlu.Text.normalize(text)
+            if (previous == null && key.isNotEmpty() && key == lastKey && ctx.nowMs - lastAtMs < DUPLICATE_WINDOW_MS && lastReply != null) {
+                c.diagnostics.log(app.kataa.core.diag.Diagnostics.KIND_DUPLICATE, "same sentence within ${(ctx.nowMs - lastAtMs) / 1000}s")
+                _state.value = KataaState.Done(text, lastReply!!)
+                return@run
+            }
             var reply = if (previous != null) c.assistant.followUp(previous, text, ctx) else c.assistant.handle(text, ctx)
             if (reply == Reply.NeedsLocation) {
                 // "this is Big Mart" with no recent fix: get one now and try again.
@@ -226,6 +234,8 @@ class KataaSession(
                 r is Reply.PickTime || (r is Reply.NotFound && r.askFor != null) ||
                 r is Reply.ListeningForIdea || r is Reply.ListeningForList || r is Reply.ListeningForJournal
             awaiting = if (reply is Reply.Several) (reply as Reply.Several).replies.lastOrNull(::asks) else reply.takeIf(::asks)
+            if (previous == null) { lastKey = key; lastAtMs = ctx.nowMs; lastReply = reply.takeIf { awaiting == null } }
+            noteForDiagnostics(c, reply, text)
             _state.value = KataaState.Done(text, reply)
             // Embedding and categories happen after the answer is on screen; a failure there must not
             // turn a saved memory into an error.
@@ -233,7 +243,25 @@ class KataaSession(
         }
     }
 
+    private var lastKey: String? = null
+    private var lastAtMs: Long = 0
+    private var lastReply: Reply? = null
+
+    private fun noteForDiagnostics(c: KataaCore, reply: Reply, text: String) {
+        val d = app.kataa.core.diag.Diagnostics
+        when (reply) {
+            is Reply.NeedsClarification -> c.diagnostics.log(d.KIND_UNCLEAR, text)
+            is Reply.Corrected -> c.diagnostics.log(d.KIND_CORRECTION, text)
+            is Reply.Undone -> c.diagnostics.log(d.KIND_UNDO, text)
+            is Reply.AlreadySaved -> c.diagnostics.log(d.KIND_DUPLICATE, "already saved")
+            is Reply.NotFound -> c.diagnostics.log("NOT_FOUND", text)
+            else -> Unit
+        }
+    }
+
     private fun fail(error: SpeechError) {
         _state.value = if (error == SpeechError.NO_SPEECH) KataaState.Idle else KataaState.Failed(error)
     }
+
+    private companion object { const val DUPLICATE_WINDOW_MS = 10_000L }
 }

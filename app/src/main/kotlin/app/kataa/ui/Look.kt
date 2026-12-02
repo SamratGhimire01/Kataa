@@ -59,6 +59,11 @@ enum class Look(
         fun save(context: Context, look: Look) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("look", look.id).apply()
 
+        /** Google's online voice recognizer when there is internet. On by default; the Settings row says plainly that Google hears the audio. */
+        fun onlineVoice(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("online_voice", true)
+        fun setOnlineVoice(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("online_voice", on).apply()
+        }
         fun speakReplies(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("speak", true)
         fun setSpeakReplies(context: Context, on: Boolean) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("speak", on).apply()
@@ -69,7 +74,7 @@ enum class Look(
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("mic", mode).apply()
 
         /** Smart mode: the on-device AI helps with long or unclear sentences and picks answers. On by default. */
-        fun smartMode(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("smart", true)
+        fun smartMode(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("smart", false)
         fun setSmartMode(context: Context, on: Boolean) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("smart", on).apply()
     }

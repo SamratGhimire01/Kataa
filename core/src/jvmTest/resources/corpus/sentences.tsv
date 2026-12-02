@@ -1,0 +1,41 @@
+# sentence <TAB> expected kind (Remind|Save|Ask|Undo|Agenda|SavePlace|Correct) <TAB> weight (how often a person says it)
+remind me to call mom at 6 pm	Remind	10
+remind me to do eco homework at 5 pm	Remind	8
+remind me tomorrow at 7 to submit the form	Remind	8
+remind me in 20 minutes to check the rice	Remind	8
+remind me in an hour to take the clothes in	Remind	6
+remind me every monday at 8 am to take the bins out	Remind	5
+remind me at 9 pm to take my medicine	Remind	8
+wake me up at 6 am	Remind	9
+set an alarm for 7 am	Remind	9
+set an alarm for 5:30 in the morning	Remind	6
+remind me on friday to pay the rent	Remind	6
+remind me next week to renew my license	Remind	4
+remind me to buy milk when I am at big mart	Remind	6
+remind me at home to take the parcel	Remind	3
+tomorrow at 7 pm call the dentist	Remind	5
+call mom at 8 pm	Remind	5
+don't let me forget to feed the cat at 7 pm	Remind	3
+my keys are in the blue drawer	Save	10
+i put my passport in the top drawer	Save	8
+my wallet is on the study table	Save	8
+i left my umbrella at the office	Save	5
+i parked the car near the temple	Save	5
+the spare key is with the neighbour	Save	4
+the wifi password is hunter2	Save	4
+my netflix password is abc123	Save	4
+i took my medicine	Save	4
+where are my keys	Ask	10
+where is my passport	Ask	8
+where did i put my wallet	Ask	8
+where is my car	Ask	6
+what is my wifi password	Ask	4
+did i take my medicine	Ask	4
+when is the dentist appointment	Ask	3
+what did i say about the electricity bill	Ask	3
+where is the spare key	Ask	3
+what do i have today	Agenda	6
+what are my reminders	Agenda	5
+what do i have tomorrow	Agenda	4
+undo that	Undo	3
+that is wrong it is in the red drawer	Correct	2

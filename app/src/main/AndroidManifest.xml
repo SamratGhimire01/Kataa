@@ -11,7 +11,8 @@
          Google app). This permission can't send or receive anything. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Asked the first time the user taps to talk. Audio never leaves the phone. -->
+    <!-- Asked the first time the user taps to talk. With "Online voice" on (Settings) and internet, the phone's Google app
+         hears the audio; with it off, or offline, Kataa's own recognizer keeps the audio on the phone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Reminders. Each is asked for only when the user first needs it. -->

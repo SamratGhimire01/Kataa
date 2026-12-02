@@ -68,4 +68,9 @@ fun newCore(
     path: String = ":memory:",
     /** The test embedder's similarities are lower than a real model's; 0.35 plays the role of the real threshold. */
     minAnswerSimilarity: Double = 0.35,
-): KataaCore = KataaCore(newDriver(path), embedder, clock, minAnswerSimilarity = minAnswerSimilarity)
+    /** Frozen extras (lists, journal, ideas, categories) are on in tests unless a test is about the freeze itself. */
+    extras: Boolean = true,
+): KataaCore {
+    app.kataa.core.Features.extras = extras
+    return KataaCore(newDriver(path), embedder, clock, minAnswerSimilarity = minAnswerSimilarity)
+}

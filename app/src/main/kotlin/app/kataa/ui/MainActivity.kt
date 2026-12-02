@@ -47,6 +47,7 @@ import app.kataa.core.lists.ListKey
 import app.kataa.core.nlu.Text
 import app.kataa.core.memory.Secrets
 import app.kataa.core.model.MemoryEdit
+import app.kataa.core.Features
 import app.kataa.core.model.Category
 import app.kataa.core.model.Memory
 import app.kataa.core.model.MemoryKind
@@ -844,14 +845,17 @@ class MainActivity : ComponentActivity() {
             }, LinearLayout.LayoutParams(ui.dpi(40f), ui.dpi(40f)))
         }
         list.addView(search, LinearLayout.LayoutParams(-1, ui.dpi(54f)).apply { topMargin = ui.dpi(18f) })
-        // Quick ways in: the journal, everything by date, and the lists.
+        // Quick ways in. Journal, everything-by-date and lists are frozen extras (see Features); Reminders stays.
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            for ((label, go) in listOf<Pair<String, () -> Unit>>(
-                "Journal" to { openJournal(kDate(java.time.LocalDate.now())) },
-                "Everything" to { openTimeline() },
-                "Lists" to { openReminders() },
-            )) addView(ui.text(14.5f, 700, look.fg, Gravity.CENTER).apply {
+            val chips = buildList<Pair<String, () -> Unit>> {
+                if (Features.extras) {
+                    add("Journal" to { openJournal(kDate(java.time.LocalDate.now())) })
+                    add("Everything" to { openTimeline() })
+                }
+                add((if (Features.extras) "Lists" else "Reminders") to { openReminders() })
+            }
+            for ((label, go) in chips) addView(ui.text(14.5f, 700, look.fg, Gravity.CENTER).apply {
                 text = label; background = ui.glass(); setPadding(ui.dpi(16f), ui.dpi(10f), ui.dpi(16f), ui.dpi(10f))
                 setOnClickListener { go() }; ui.pressable(this)
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ui.dpi(8f) })
@@ -863,7 +867,7 @@ class MainActivity : ComponentActivity() {
 
         app.cores.worker.execute {
             val c = runCatching { app.cores.core }.getOrElse { e -> runOnUiThread { loadFailed(e) }; return@execute }
-            val cats = runCatching { c.categories.list().filter { it.memoryCount > 0 }.sortedByDescending { it.memoryCount } }.getOrDefault(emptyList())
+            val cats = if (!Features.extras) emptyList() else runCatching { c.categories.list().filter { it.memoryCount > 0 }.sortedByDescending { it.memoryCount } }.getOrDefault(emptyList())
             val journalIds = runCatching { c.memories.recent(30).filter { c.journal.isJournal(it.id) }.map { it.id }.toSet() }.getOrDefault(emptySet())
             val mem = runCatching { c.memories.recent(30).filter { it.id !in journalIds } }.getOrDefault(emptyList())
             val priv = runCatching { c.memories.privateIds(mem.map { it.id }) }.getOrDefault(emptySet())
@@ -1190,16 +1194,40 @@ class MainActivity : ComponentActivity() {
         }
         refreshMind = refresh
         main.postDelayed(refresh, 2000)
+        sectionTitle("Voice and privacy")
+        list.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text(16f, 600).apply { text = "Online voice (Google)" }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Switch(this@MainActivity).apply {
+                isChecked = Look.onlineVoice(this@MainActivity)
+                thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                setOnCheckedChangeListener { _, on -> Look.setOnlineVoice(this@MainActivity, on) }
+            })
+        }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+        list.addView(ui.text(13.5f, 500, look.dim).apply {
+            text = "On: when you are online, your phone's Google app hears your voice to turn it into words (more accurate). Off, or offline: Kataa's own recognizer works on the phone and your voice never leaves it. Passwords are best typed."
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(settingsRow("Share diagnostics", "A short log kept only on this phone: sentences Kataa didn't understand and how late reminders were. Nothing is sent unless you share it.") { shareDiagnostics() })
         sectionTitle("Reminders")
         list.addView(settingsRow("My places", "Pin home, gym or any place on the map, with how close counts") { startActivity(MapActivity.intent(this)) })
-        list.addView(settingsRow("Allow reminders", "Notifications, location for store reminders, exact alarms, car Bluetooth") { askReminderPermissions(next = false) })
+        list.addView(settingsRow("Allow reminders", "Notifications, exact alarms, and location for store reminders") { askReminderPermissions(next = false) })
         sectionTitle("Backup")
-        list.addView(settingsRow("Backup, restore and car", "Save an encrypted backup, restore one, pick your car's Bluetooth") {
+        list.addView(settingsRow("Backup and restore", "Save an encrypted backup or restore one") {
             startActivity(Intent(this, DevConsoleActivity::class.java))
         })
         list.addView(ui.text(13.5f, 500, look.dim).apply {
-            text = "Everything you save stays on this phone, encrypted. Kataa never sends your memories anywhere.\n3D objects: Microsoft Fluent Emoji (MIT). Fonts: Space Grotesk, Manrope, Nunito (OFL). Shop map: © OpenStreetMap contributors (ODbL)."
+            text = "Everything you save stays on this phone, encrypted. Kataa never sends your memories anywhere. The only thing that can leave is your voice, and only through Google's online voice if you leave it on above.\n3D objects: Microsoft Fluent Emoji (MIT). Fonts: Space Grotesk, Manrope, Nunito (OFL). Shop map: © OpenStreetMap contributors (ODbL)."
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(34f) })
+    }
+
+    private fun shareDiagnostics() {
+        app.cores.worker.execute {
+            val text = runCatching { app.cores.core.diagnostics.export() }.getOrElse { "No diagnostics yet." }
+            runOnUiThread {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Kataa diagnostics").putExtra(Intent.EXTRA_TEXT, text), "Share diagnostics"))
+            }
+        }
     }
 
     private fun settingsRow(title: String, detail: String, onClick: () -> Unit) = LinearLayout(this).apply {
