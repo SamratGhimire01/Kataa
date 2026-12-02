@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyScreenSecurity()
+        if (walkResume) { walkResume = false; main.post { askReminderPermissions(next = true) } }
         if (Look.appLock(this) && !(appUnlocked && System.currentTimeMillis() < unlockedUntil)) { lockScreen(); return }
         refreshHome()
         app.ensureMind()
@@ -269,7 +270,7 @@ class MainActivity : ComponentActivity() {
 
     /** With the lock on, the recent-apps picture and screenshots are blank. */
     private fun applyScreenSecurity() {
-        if (Look.appLock(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (Look.appLock(this) || app.privateUnlocked) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -1357,6 +1358,8 @@ class MainActivity : ComponentActivity() {
 
     /** Welcome asks only what time reminders need; location comes from Settings > Allow reminders (store reminders). */
     private var walkPlaces = true
+    /** Set while a settings page opened by the permission walk is on screen; coming back continues with the next step. */
+    private var walkResume = false
 
     private fun askReminderPermissions(next: Boolean, places: Boolean = true) {
         permStep = if (next) permStep + 1 else 0
@@ -1377,11 +1380,13 @@ class MainActivity : ComponentActivity() {
             permStep <= 2 && Build.VERSION.SDK_INT >= 31 && !getSystemService(AlarmManager::class.java).canScheduleExactAlarms() -> {
                 permStep = 2
                 Toast.makeText(this, "Turn on alarms so reminders ring on time", Toast.LENGTH_LONG).show()
+                walkResume = true
                 runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
             }
             permStep <= 3 && !getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) -> {
                 permStep = 3
                 Toast.makeText(this, "Set Kataa to Unrestricted so the phone doesn't put reminders to sleep", Toast.LENGTH_LONG).show()
+                walkResume = true
                 runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
             }
             else -> {
@@ -1486,7 +1491,7 @@ class MainActivity : ComponentActivity() {
     private var afterUnlock: (() -> Unit)? = null
     private val unlockThen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val next = afterUnlock; afterUnlock = null
-        if (res.resultCode == RESULT_OK) { app.unlockPrivateFor(60_000); next?.invoke() }
+        if (res.resultCode == RESULT_OK) { app.unlockPrivateFor(60_000); applyScreenSecurity(); next?.invoke() }
     }
 
     private fun withUnlock(then: () -> Unit) {
