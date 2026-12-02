@@ -255,6 +255,33 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshHome()
         app.ensureMind()
+        welcomeOrCheck()
+    }
+
+    /** First launch: one plain screen about what Kataa does and sets up reminders. Later: warn (at most daily) if reminders could be late. */
+    private fun welcomeOrCheck() {
+        val prefs = getSharedPreferences("kataa_notices", MODE_PRIVATE)
+        if (!prefs.getBoolean("welcomed", false)) {
+            prefs.edit().putBoolean("welcomed", true).apply()
+            dialog().setTitle("Welcome to Kataa")
+                .setMessage("Say or type what you want to remember, like \"my passport is in the top drawer\" or \"remind me at 5 pm to call mom\". Later ask \"where is my passport?\".\n\nEverything stays on this phone. Let's set up reminders so they ring on time.")
+                .setPositiveButton("Set up reminders") { _, _ -> askReminderPermissions(next = false) }
+                .setNegativeButton("Later", null).show()
+            return
+        }
+        if (System.currentTimeMillis() - prefs.getLong("check_warned", 0) < 24 * 60 * 60 * 1000L) return
+        val problem = Reliability.problems(this).firstOrNull() ?: return
+        app.cores.worker.execute {
+            val waiting = runCatching { app.cores.core.reminders.active().any { it.type == ReminderType.TIME } }.getOrDefault(false)
+            if (!waiting) return@execute
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                prefs.edit().putLong("check_warned", System.currentTimeMillis()).apply()
+                dialog().setTitle("Reminders may not ring on time").setMessage("${problem.title}. ${problem.why}")
+                    .setPositiveButton("Fix") { _, _ -> runCatching { startActivity(problem.fix) } }
+                    .setNegativeButton("Not now", null).show()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -1280,6 +1307,11 @@ class MainActivity : ComponentActivity() {
                 permStep = 2
                 Toast.makeText(this, "Turn on alarms so reminders ring on time", Toast.LENGTH_LONG).show()
                 runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+            }
+            permStep <= 3 && !getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) -> {
+                permStep = 3
+                Toast.makeText(this, "Set Kataa to Unrestricted so the phone doesn't put reminders to sleep", Toast.LENGTH_LONG).show()
+                runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
             }
             else -> {
                 app.cores.worker.execute { runCatching { Triggers.refreshAll(this) } }
