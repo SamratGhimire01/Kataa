@@ -235,7 +235,7 @@ class KataaSession(
                 r is Reply.ListeningForIdea || r is Reply.ListeningForList || r is Reply.ListeningForJournal
             awaiting = if (reply is Reply.Several) (reply as Reply.Several).replies.lastOrNull(::asks) else reply.takeIf(::asks)
             if (previous == null) { lastKey = key; lastAtMs = ctx.nowMs; lastReply = reply.takeIf { awaiting == null && isPlainSave(it) } }
-            noteForDiagnostics(c, reply, text)
+            noteForDiagnostics(c, reply, if (previous is Reply.ConfirmSecret) "" else text)
             _state.value = KataaState.Done(text, reply)
             // Embedding and categories happen after the answer is on screen; a failure there must not
             // turn a saved memory into an error.

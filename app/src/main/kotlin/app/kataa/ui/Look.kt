@@ -59,8 +59,8 @@ enum class Look(
         fun save(context: Context, look: Look) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("look", look.id).apply()
 
-        /** Google's online voice recognizer when there is internet. On by default; the Settings row says plainly that Google hears the audio. */
-        fun onlineVoice(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("online_voice", true)
+        /** Google's online voice recognizer when there is internet. Off by default (audio stays on the phone); the Settings row says plainly that Google hears the audio. */
+        fun onlineVoice(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("online_voice", false)
         fun setOnlineVoice(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("online_voice", on).apply()
         }

@@ -295,7 +295,12 @@ class MainActivity : ComponentActivity() {
 
     private var lastUnlockAsk = 0L
 
-    private fun askAppUnlock() { lastUnlockAsk = System.currentTimeMillis(); withUnlock { onAppUnlocked() } }
+    private fun askAppUnlock() {
+        lastUnlockAsk = System.currentTimeMillis()
+        // The phone's screen lock was removed since the lock was turned on: never lock the person out.
+        if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) { Look.setAppLock(this, false); onAppUnlocked(); return }
+        withUnlock { onAppUnlocked() }
+    }
 
     private fun onAppUnlocked() {
         appUnlocked = true; unlockedUntil = Long.MAX_VALUE
@@ -310,7 +315,7 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putBoolean("welcomed", true).apply()
             dialog().setTitle("Welcome to Kataa")
                 .setMessage("Say or type what you want to remember, like \"my passport is in the top drawer\" or \"remind me at 5 pm to call mom\". Later ask \"where is my passport?\".\n\nEverything stays on this phone. Let's set up reminders so they ring on time.")
-                .setPositiveButton("Set up reminders") { _, _ -> askReminderPermissions(next = false) }
+                .setPositiveButton("Set up reminders") { _, _ -> askReminderPermissions(next = false, places = false) }
                 .setNegativeButton("Later", null).show()
             return
         }
@@ -1124,6 +1129,7 @@ class MainActivity : ComponentActivity() {
                 .filter { ListKey.dayOf(it.key)?.let { d -> d >= today } ?: true }
             runOnUiThread {
                 if (scene != Scene.REMINDERS) return@runOnUiThread
+                if (!Features.extras) return@runOnUiThread
                 lists.addView(sectionLabel("Lists"))
                 views.forEach { v ->
                     val name = when (v.label) { "today" -> "Today's to-do list"; "tomorrow" -> "Tomorrow"; "this month" -> "This month's goals"; else -> v.label.replaceFirstChar { it.uppercase() } }
@@ -1349,17 +1355,19 @@ class MainActivity : ComponentActivity() {
     /** Which step of the reminder permission walk we're on; each step is asked once per tap, so a "deny" never loops. */
     private var permStep = 0
 
-    private fun askReminderPermissions(next: Boolean) {
+    /** Welcome asks only what time reminders need; location comes from Settings > Allow reminders (store reminders). */
+    private var walkPlaces = true
+
+    private fun askReminderPermissions(next: Boolean, places: Boolean = true) {
         permStep = if (next) permStep + 1 else 0
+        if (!next) walkPlaces = places
         val first = buildList {
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (walkPlaces) { add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION) }
         }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         when {
             permStep == 0 && first.isNotEmpty() -> reminderPermissions.launch(first.toTypedArray())
-            permStep <= 1 && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+            permStep <= 1 && walkPlaces && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
                 checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED -> {
                 permStep = 1
                 // Android shows this as a settings page: the user has to pick "Allow all the time".
