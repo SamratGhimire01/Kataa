@@ -152,7 +152,7 @@ class FoundationTest {
         val t = core.triggers.nextWakeAt()!!
         val alerts = core.triggers.onAlarm(t + 1000)
         assertEquals(1, alerts.size)
-        assertTrue(alerts[0].title.contains("mom", true), alerts[0].title)
+        assertTrue(alerts[0].text.contains("mom", true), alerts[0].text)
     }
 
     @Test fun unclearSentenceIsLogged() {
