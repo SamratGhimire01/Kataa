@@ -146,5 +146,5 @@ object Triggers {
     }
 
     private const val DWELL_MS = 2 * 60 * 1000
-    private const val MIN_RADIUS_M = 100f
+    private const val MIN_RADIUS_M = 150f
 }

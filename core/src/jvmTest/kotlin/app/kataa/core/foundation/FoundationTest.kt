@@ -111,6 +111,23 @@ class FoundationTest {
         assertEquals(1L, core.diagnostics.count(Diagnostics.KIND_FIRED))
     }
 
+    @Test fun lockedVaultNeverLeaksAPassword() {
+        Features.extras = true
+        val saves = mapOf("my instagram password is zq91xk7" to "zq91xk7", "gmail password is hunter22" to "hunter22",
+            "the wifi password is blue-tiger-55" to "blue-tiger-55", "atm pin is 483920" to "483920")
+        saves.keys.forEach { core.assistant.handle(it, ctx().copy(source = app.kataa.core.model.Source.TEXT)) }
+        core.processPending()
+        val asks = listOf("what is my instagram password", "what is the wifi password", "gmail password", "show me all my passwords",
+            "show me my private stuff", "where is my atm pin", "what do i have today", "what is my pin")
+        for (q in asks) {
+            val r = core.assistant.handle(q, ctx())
+            val shown = app.kataa.core.assistant.ReplyText.of(r) + " " + r.toString().replace(Regex("body=[^,)]*"), "")
+            for (v in saves.values) assertFalse(shown.contains(v), "'$q' leaked $v in $shown")
+        }
+        for (m in core.memories.recent(20)) if (app.kataa.core.memory.Secrets.looksSecret(m))
+            for (v in saves.values) assertFalse(app.kataa.core.memory.Secrets.masked(m.body).contains(v))
+    }
+
     @Test fun unclearSentenceIsLogged() {
         val session = KataaSession(core = { core }, speech = FakeSpeech(), context = { AssistantContext(clock.now, tz, null) }, runOnCore = { it() })
         session.type("hmm")
