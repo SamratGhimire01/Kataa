@@ -224,7 +224,10 @@ object TimeParser {
             WEEKDAY.find(text)?.let { m ->
                 val day = DAYS[m.groupValues[1]]!!
                 val isNext = m.value.startsWith("next ")
-                var d = nextMatching(local.date, includeToday = false) { it.dayOfWeek == day }
+                // "on friday at 3 pm" said on a Friday morning is today; with no time, or once it has passed, next Friday.
+                val todayStillAhead = !isNext && day == local.dayOfWeek && clock != null &&
+                    (hasAmPm(text) || !halfGuessed) && LocalDateTime(local.date, clock!!) > local
+                var d = nextMatching(local.date, includeToday = todayStillAhead) { it.dayOfWeek == day }
                 // "next friday" said on a Wednesday usually means the Friday after this one.
                 if (isNext && d.toEpochDays() - local.date.toEpochDays() < 7 &&
                     local.dayOfWeek.isoDayNumber < day.isoDayNumber

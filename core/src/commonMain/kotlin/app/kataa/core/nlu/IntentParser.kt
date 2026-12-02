@@ -135,6 +135,7 @@ object IntentParser {
     private val KEY_VALUE = Regex("^(?:my|our|the) ((?:[a-z0-9']+ ){0,3}?(?:password|passcode|pin|pin code|code|number|no|id|username|user name|email|account|account number|login|otp|combination|size|blood group|birthday|address|plate|plate number|license number|policy number|locker|wifi|wi-fi)) (?:is|are|=) (.+)$")
     /** A task said on its own ("call mom", "buy milk"): becomes a reminder and Kataa asks when. */
     private val TASK_START = Regex("^(?:please )?(?:call|phone|ring|text|message|email|mail|buy|get(?! me\\b)|pick up|collect|pay|book|order|send|submit|return|renew|recharge|top up|bring|take|fix|clean|wash|charge|meet|visit|cancel|check|print|post|transfer|withdraw|deposit|apply for|finish|complete|write|reply to|wish|congratulate)\\b")
+    private val TIME_TASK_EXTRA = Regex("^(?:turn off|turn on|switch off|switch on|lock|unlock|feed|water|leave|join|start|stop|study|go|walk|exercise|practice|take|do|pray|sleep|wake|attend|drink|eat|brush|shut|close|open|water)\\b")
     private val NOT_A_TASK = Regex("\\b(?:is|are|was|were|am)\\b")
 
     private val HOME_WORDS = setOf("home", "house", "office", "work", "hostel", "room", "my room")
@@ -189,7 +190,15 @@ object IntentParser {
             time != null && time.parts.ifEmpty { listOf(time.range) }.any { r -> m.range.first <= r.last && r.first <= m.range.last }
         }
         val obligation = OBLIGATION.containsMatchIn(text)
-        val task = TASK_START.containsMatchIn(text) && !NOT_A_TASK.containsMatchIn(text) && !questionMark
+        // "tomorrow at 7 pm call the dentist", "five pm call the plumber": a time first, then what to do.
+        val timeThenTask = time != null && !questionMark && run {
+            val ranges = time.parts.ifEmpty { listOf(time.range) }
+            val rest = StringBuilder(text)
+            ranges.sortedByDescending { it.first }.forEach { r -> if (r.first >= 0 && r.last < rest.length) rest.delete(r.first, r.last + 1) }
+            val tail = rest.toString().trim().replace(Regex("^(?:(?:at|on|and|then|please|,)\\s*)+"), "").trim()
+            (TASK_START.containsMatchIn(tail) || TIME_TASK_EXTRA.containsMatchIn(tail)) && !NOT_A_TASK.containsMatchIn(tail)
+        }
+        val task = (TASK_START.containsMatchIn(text) && !NOT_A_TASK.containsMatchIn(text) && !questionMark) || timeThenTask
         if (remindCue || (obligation && (time != null || moment != null)) || task) {
             return Understanding.Remind(reminderBody(text, raw, time, moment), time, moment, PERSISTENT.containsMatchIn(text))
         }

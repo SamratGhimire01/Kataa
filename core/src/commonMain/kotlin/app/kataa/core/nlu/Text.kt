@@ -82,7 +82,7 @@ object Text {
         var s = input
         s = s.replace(Regex("\\bhalf past (\\d{1,2}|$HOURW)\\b")) { m -> "${hour(m.groupValues[1])}:30" }
         s = s.replace(Regex("\\bquarter past (\\d{1,2}|$HOURW)\\b")) { m -> "${hour(m.groupValues[1])}:15" }
-        s = s.replace(Regex("\\bquarter to (\\d{1,2}|$HOURW)\\b")) { m -> "${(hour(m.groupValues[1]) + 11) % 12 + 1}:45" }
+        s = s.replace(Regex("\\bquarter to (\\d{1,2}|$HOURW)\\b")) { m -> "${(hour(m.groupValues[1]) + 10) % 12 + 1}:45" }
         s = s.replace(Regex("\\b$HOURW $MINW$AMPM")) { m -> "${HOUR_WORDS[m.groupValues[1]]}:${MINUTE_WORDS[m.groupValues[2]]}" }
         s = s.replace(Regex("\\b(\\d{1,2}) $MINW$AMPM")) { m -> "${m.groupValues[1]}:${MINUTE_WORDS[m.groupValues[2]]}" }
         s = s.replace(Regex("\\b$HOURW$AMPM")) { m -> HOUR_WORDS[m.groupValues[1]].toString() }
