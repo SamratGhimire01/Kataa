@@ -69,6 +69,11 @@ enum class Look(
         fun setRingAll(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_all", on).apply()
         }
+        /** Ask for the phone's own screen lock when Kataa opens. */
+        fun appLock(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("app_lock", false)
+        fun setAppLock(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("app_lock", on).apply()
+        }
         fun speakReplies(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("speak", true)
         fun setSpeakReplies(context: Context, on: Boolean) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("speak", on).apply()

@@ -248,14 +248,59 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         collecting?.cancel(); collecting = null
+        // Coming back within 30 seconds does not ask again.
+        if (appUnlocked) unlockedUntil = System.currentTimeMillis() + 30_000
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
+        applyScreenSecurity()
+        if (Look.appLock(this) && !(appUnlocked && System.currentTimeMillis() < unlockedUntil)) { lockScreen(); return }
         refreshHome()
         app.ensureMind()
         welcomeOrCheck()
+    }
+
+    // ---------------------------------------------------------------- app lock
+    private var appUnlocked = false
+    private var unlockedUntil = Long.MAX_VALUE
+    private var cover: View? = null
+
+    /** With the lock on, the recent-apps picture and screenshots are blank. */
+    private fun applyScreenSecurity() {
+        if (Look.appLock(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    /** Covers everything until the phone's own fingerprint, face, pattern or PIN says yes. */
+    private fun lockScreen() {
+        appUnlocked = false
+        if (cover == null) {
+            cover = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true
+                setBackgroundColor(look.bg)
+                addView(ui.text(26f, 800, look.fg, Gravity.CENTER).apply { text = "Kataa is locked" })
+                addView(ui.text(16f, 700, look.accent, Gravity.CENTER).apply {
+                    text = "Unlock"; setPadding(ui.dpi(32f), ui.dpi(18f), ui.dpi(32f), ui.dpi(18f)); background = ui.glass()
+                    setOnClickListener { askAppUnlock() }
+                }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dpi(24f) })
+            }
+            addContentView(cover, android.view.ViewGroup.LayoutParams(-1, -1))
+        }
+        cover!!.visibility = View.VISIBLE
+        // Coming back from a cancelled prompt must not pop it up again at once; the Unlock button asks again.
+        if (System.currentTimeMillis() - lastUnlockAsk > 2_000) askAppUnlock()
+    }
+
+    private var lastUnlockAsk = 0L
+
+    private fun askAppUnlock() { lastUnlockAsk = System.currentTimeMillis(); withUnlock { onAppUnlocked() } }
+
+    private fun onAppUnlocked() {
+        appUnlocked = true; unlockedUntil = Long.MAX_VALUE
+        cover?.visibility = View.GONE
+        refreshHome(); app.ensureMind(); welcomeOrCheck()
     }
 
     /** First launch: one plain screen about what Kataa does and sets up reminders. Later: warn (at most daily) if reminders could be late. */
@@ -1225,6 +1270,22 @@ class MainActivity : ComponentActivity() {
         sectionTitle("Voice and privacy")
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text(16f, 600).apply { text = "Lock Kataa" }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Switch(this@MainActivity).apply {
+                isChecked = Look.appLock(this@MainActivity)
+                thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                setOnCheckedChangeListener { b, on ->
+                    if (on && getSystemService(KeyguardManager::class.java).isDeviceSecure.not()) {
+                        b.isChecked = false
+                        Toast.makeText(this@MainActivity, "Set a screen lock (PIN, pattern or fingerprint) on this phone first.", Toast.LENGTH_LONG).show()
+                    } else { Look.setAppLock(this@MainActivity, on); appUnlocked = true; unlockedUntil = Long.MAX_VALUE; applyScreenSecurity() }
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+        list.addView(ui.text(13.5f, 500, look.dim).apply { text = "Asks for your fingerprint, face, pattern or PIN when you open Kataa, and hides Kataa in the recent-apps list." },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(ui.text(16f, 600).apply { text = "Online voice (Google)" }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(Switch(this@MainActivity).apply {
                 isChecked = Look.onlineVoice(this@MainActivity)
@@ -1256,7 +1317,9 @@ class MainActivity : ComponentActivity() {
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
         list.addView(settingsRow("Allow reminders", "Notifications, exact alarms, and location for store reminders") { askReminderPermissions(next = false) })
         sectionTitle("Backup")
-        list.addView(settingsRow("Backup and restore", "Save an encrypted backup or restore one") {
+        val lastBackup = getSharedPreferences("kataa_notices", MODE_PRIVATE).getLong("last_backup", 0)
+        val backupNote = if (lastBackup == 0L) "Never backed up. If you lose this phone, your memories are gone." else "Last backup ${(System.currentTimeMillis() - lastBackup) / 86_400_000L} days ago."
+        list.addView(settingsRow("Backup and restore", "$backupNote Save an encrypted backup (it is checked right after saving) or restore one.") {
             startActivity(Intent(this, DevConsoleActivity::class.java))
         })
         list.addView(ui.text(13.5f, 500, look.dim).apply {
@@ -1419,7 +1482,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun withUnlock(then: () -> Unit) {
-        if (app.privateUnlocked) { then(); return }
+        if (app.privateUnlocked && !(Look.appLock(this) && !appUnlocked)) { then(); return }
         val km = getSystemService(KeyguardManager::class.java)
         @Suppress("DEPRECATION")
         val i = km.createConfirmDeviceCredentialIntent("Unlock Private", "To see your password")
