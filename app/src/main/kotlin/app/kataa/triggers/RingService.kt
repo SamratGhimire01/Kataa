@@ -33,6 +33,7 @@ class RingService : Service() {
     private var place = false
     private var cycle = 0
     private var running = false
+    private val PLACE_CYCLES = 3
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -93,7 +94,7 @@ class RingService : Service() {
         handler.postDelayed({
             silence()
             cycle++
-            if (place || cycle >= MAX_CYCLES) stopRinging(keepNotification = true)
+            if (cycle >= (if (place) PLACE_CYCLES else MAX_CYCLES)) stopRinging(keepNotification = true)
             else handler.postDelayed({ ringCycle() }, REST_MS)
         }, ringMs)
     }

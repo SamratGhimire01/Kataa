@@ -146,6 +146,15 @@ class FoundationTest {
         assertTrue(core.triggers.nextWakeAt() != null, "the 6 pm reminder is still waiting")
     }
 
+    @Test fun remindAtHomeAtTimeRingsAtThatTime() {
+        Features.extras = true
+        core.assistant.handle("remind me at home at 8:30 pm to call mom", ctx())
+        val t = core.triggers.nextWakeAt()!!
+        val alerts = core.triggers.onAlarm(t + 1000)
+        assertEquals(1, alerts.size)
+        assertTrue(alerts[0].title.contains("mom", true), alerts[0].title)
+    }
+
     @Test fun unclearSentenceIsLogged() {
         val session = KataaSession(core = { core }, speech = FakeSpeech(), context = { AssistantContext(clock.now, tz, null) }, runOnCore = { it() })
         session.type("hmm")
