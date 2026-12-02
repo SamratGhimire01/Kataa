@@ -82,7 +82,12 @@ object Text {
         var s = input
         s = s.replace(Regex("\\bhalf past (\\d{1,2}|$HOURW)\\b")) { m -> "${hour(m.groupValues[1])}:30" }
         s = s.replace(Regex("\\bquarter past (\\d{1,2}|$HOURW)\\b")) { m -> "${hour(m.groupValues[1])}:15" }
-        s = s.replace(Regex("\\bquarter to (\\d{1,2}|$HOURW)\\b")) { m -> "${(hour(m.groupValues[1]) + 10) % 12 + 1}:45" }
+        s = s.replace(Regex("\\bquarter to (\\d{1,2}|$HOURW)\\b(?: (am|pm)\\b)?")) { m ->
+            val h = hour(m.groupValues[1]); val sfx = m.groupValues[3]
+            // "quarter to 12 pm" is 11:45 in the morning; "quarter to 12 am" is 11:45 at night.
+            if (h == 12 && sfx.isNotEmpty()) "11:45 ${if (sfx == "pm") "am" else "pm"}"
+            else "${(h + 10) % 12 + 1}:45" + if (sfx.isNotEmpty()) " $sfx" else ""
+        }
         s = s.replace(Regex("\\b$HOURW $MINW$AMPM")) { m -> "${HOUR_WORDS[m.groupValues[1]]}:${MINUTE_WORDS[m.groupValues[2]]}" }
         s = s.replace(Regex("\\b(\\d{1,2}) $MINW$AMPM")) { m -> "${m.groupValues[1]}:${MINUTE_WORDS[m.groupValues[2]]}" }
         s = s.replace(Regex("\\b$HOURW$AMPM")) { m -> HOUR_WORDS[m.groupValues[1]].toString() }

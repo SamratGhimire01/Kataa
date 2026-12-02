@@ -93,6 +93,7 @@ class RingService : Service() {
             val v = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
             v.cancel()
         }
+        if (!keepNotification) sendBroadcast(Intent(ACTION_STOPPED).setPackage(packageName))
         stopForeground(if (keepNotification) STOP_FOREGROUND_DETACH else STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -100,6 +101,7 @@ class RingService : Service() {
     override fun onDestroy() { stopRinging(); super.onDestroy() }
 
     companion object {
+        const val ACTION_STOPPED = "app.kataa.action.RING_STOPPED"
         const val ACTION_STOP = "app.kataa.action.STOP_RING"
         const val NOTIFICATION_ID = 4242
         private const val MAX_RING_MS = 2 * 60 * 1000L

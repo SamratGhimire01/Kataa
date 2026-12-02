@@ -191,7 +191,7 @@ object IntentParser {
         }
         val obligation = OBLIGATION.containsMatchIn(text)
         // "tomorrow at 7 pm call the dentist", "five pm call the plumber": a time first, then what to do.
-        val timeThenTask = time != null && !questionMark && run {
+        val timeThenTask = time != null && !questionMark && !QUESTION_START.containsMatchIn(text) && run {
             val ranges = time.parts.ifEmpty { listOf(time.range) }
             val rest = StringBuilder(text)
             ranges.sortedByDescending { it.first }.forEach { r -> if (r.first >= 0 && r.last < rest.length) rest.delete(r.first, r.last + 1) }
