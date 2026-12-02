@@ -14,7 +14,7 @@ object SpeechFixes {
         Regex("\\b(?:wake me of|wake me op|wait me up|make me up) (?=at|in|by)", RegexOption.IGNORE_CASE) to "wake me up ",
         Regex("\\bwhere (?:is|are) (?:my|me|mine) (?:key|keys) (?:is|are)\\b", RegexOption.IGNORE_CASE) to "where are my keys",
         // "8 12 p m", "8:12 P. M.", "eight twelve pee em"
-        Regex("(\\d)\\s*([ap])\\.?\\s*m\\b\\.?", RegexOption.IGNORE_CASE) to "$1 $2m",
+        Regex("\\b(\\d{1,2}(?::\\d{2})?)\\s*([ap])\\.?\\s*m\\b\\.?", RegexOption.IGNORE_CASE) to "$1 $2m",
         Regex("\\b(\\d{1,2}(?::\\d{2})?)\\s*(?:pee|p)\\s*(?:em|m)\\b", RegexOption.IGNORE_CASE) to "$1 pm",
         Regex("\\b(\\d{1,2}(?::\\d{2})?)\\s*(?:a|ay)\\s*(?:em|m)\\b", RegexOption.IGNORE_CASE) to "$1 am",
         // numbers heard as look-alike words right after "at"
@@ -22,6 +22,15 @@ object SpeechFixes {
         Regex("\\bat (?:ate|eat) (?=\\d|am|pm|in the|o'clock)", RegexOption.IGNORE_CASE) to "at eight ",
         Regex("\\bat (?:too|to) (?=pm|am|o'clock|in the)", RegexOption.IGNORE_CASE) to "at two ",
     )
+
+    /** Everyday words that are never rewritten into a place name ("mark it" must not become "Market"). */
+    private val COMMON = ("a about after again all also am an and any are as at back bag be because bed been before big bike bill bit book both bring but buy by call can car " +
+        "card charge check clean close come could dad day did do does door down drawer drink each early eat end even every fan feed file find fine first fix for from get give go " +
+        "going good got had has have he hear her here him his home hot hour house how i if in into is it its job just keep key keys know last late leave left let lock look make " +
+        "man many mark may me meet milk mom more most my need never new next no not now of off office on once one only open or other our out over park pay phone pick pizza " +
+        "place plan please pm put read really red remind rent rice right room run said same save say see send set she should show shop sleep so some soon start stop study " +
+        "sure table take tell than that the their them then there these they thing think this time to today too turn two under up us use very wait wake walk want was " +
+        "water way we week well went were what when where which while who why will wish with work would write year yes you your").split(' ').toSet()
 
     /** The sound skeleton of a word: first letter plus its consonants, repeats collapsed ("bhatbhateni" ~ "bat bhatini"). */
     internal fun skeleton(s: String): String {
@@ -54,6 +63,8 @@ object SpeechFixes {
                 val key = skeleton(heard)
                 val hit = entries[key] ?: continue
                 if (heard.equals(hit, ignoreCase = true) || key.length < 4) continue
+                // Plain everyday words stay as they are; only a window with an unfamiliar word can be a name.
+                if (words.subList(i, i + n).all { it.lowercase().filter(Char::isLetter) in COMMON }) continue
                 // A very common short word window is never rewritten: the skeleton must be long enough to be a name.
                 for (k in 0 until n) words.removeAt(i)
                 words.add(i, hit)

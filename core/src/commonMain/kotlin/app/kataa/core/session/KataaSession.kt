@@ -224,7 +224,7 @@ class KataaSession(
         run {
             val c = core()
             // Spoken text is repaired first: Kataa's own phrases, and shop and place names matched by sound.
-            val text = if (voice) app.kataa.core.nlu.SpeechFixes.fix(text0, if (app.kataa.core.diag.Diagnostics.looksPrivate(text0)) emptyList() else vocabulary(c)) else text0
+            val text = if (voice && !app.kataa.core.diag.Diagnostics.looksPrivate(text0)) app.kataa.core.nlu.SpeechFixes.fix(text0, vocabulary(c)) else text0
             val ctx = context().let { if (voice) it.copy(source = app.kataa.core.model.Source.VOICE) else it.copy(source = app.kataa.core.model.Source.TEXT) }
             val previous = awaiting
             // The same words twice within a few seconds (a double tap, the live text and the final text both

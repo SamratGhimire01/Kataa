@@ -30,4 +30,10 @@ class SpeechFixesTest {
         assertEquals("remind me to call the bank at 4 pm", SpeechFixes.pick(guesses, now, tz))
         assertEquals("where is my key", SpeechFixes.pick(listOf("where is my key", "wear is my key"), now, tz))
     }
+
+    @Test fun doesNotDamageValuesOrCommonWords() {
+        assertEquals("wifi password is abc12pm", SpeechFixes.fix("wifi password is abc12pm"))
+        assertEquals("remind me to mark it tomorrow at 5 pm", SpeechFixes.fix("remind me to mark it tomorrow at 5 pm", listOf("Market", "Pizza Hut")))
+        assertEquals("where is my pizza hot", SpeechFixes.fix("where is my pizza hot", listOf("Pizza Hut")))
+    }
 }

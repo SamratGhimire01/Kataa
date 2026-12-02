@@ -32,6 +32,7 @@ class RingService : Service() {
     private var title = "Reminder"
     private var place = false
     private var cycle = 0
+    private var running = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,7 +41,16 @@ class RingService : Service() {
         intent?.getLongArrayExtra("ids")?.forEach { ids += it }
         intent?.getStringExtra("text")?.let { lines += it }
         title = intent?.getStringExtra("title") ?: title
-        place = intent?.getBooleanExtra("place", false) ?: false
+        val newPlace = intent?.getBooleanExtra("place", false) ?: false
+        // A place card arriving while a time reminder rings must not shorten the time reminder's rounds.
+        val alreadyRinging = running
+        if (alreadyRinging && newPlace && !place) {
+            Notifier.ensureChannels(this)
+            getSystemService(android.app.NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+            return START_NOT_STICKY
+        }
+        place = newPlace
+        running = true
         Notifier.ensureChannels(this)
         val n = notification()
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -124,6 +134,7 @@ class RingService : Service() {
     }
 
     private fun stopRinging(keepNotification: Boolean = false) {
+        running = false
         handler.removeCallbacksAndMessages(null)
         silence()
         if (!keepNotification) sendBroadcast(Intent(ACTION_STOPPED).setPackage(packageName))
