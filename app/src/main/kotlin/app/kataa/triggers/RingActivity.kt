@@ -86,8 +86,7 @@ class RingActivity : Activity() {
 
         // The orb with three ripples that grow and fade, out of step with each other.
         val stage = FrameLayout(this)
-        val orbSize = ui.dpi(230f)
-        for (k in 0 until 3) {
+                for (k in 0 until 3) {
             val ring = View(this).apply {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(ui.dpi(1.5f), 0x99FFFFFF.toInt()); setColor(Color.TRANSPARENT) }
                 alpha = 0f
@@ -103,8 +102,8 @@ class RingActivity : Activity() {
                 start()
             }
         }
-        val orb = NebulaView(this).apply { this.look = look; setState(NebulaView.State.THINK) }
-        stage.addView(orb, FrameLayout.LayoutParams(orbSize, orbSize, Gravity.CENTER))
+        val orb = NebulaView(this).apply { this.look = look; setState(NebulaView.State.THINK); moveTo(0.5f, 1.0f, true) }
+        stage.addView(orb, FrameLayout.LayoutParams(-1, -1))
         column.addView(stage, LinearLayout.LayoutParams(-1, ui.dpi(300f)).apply { topMargin = ui.dpi(8f) })
 
         val clock = TextClock(this).apply {

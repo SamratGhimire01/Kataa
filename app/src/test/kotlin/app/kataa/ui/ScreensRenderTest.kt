@@ -10,6 +10,7 @@ import app.kataa.core.assistant.TimeOption
 import app.kataa.core.nlu.Secret
 import app.kataa.core.nlu.Understanding
 import app.kataa.places.MapActivity
+import app.kataa.triggers.RingActivity
 import app.kataa.core.model.Memory
 import app.kataa.core.model.MemoryKind
 import app.kataa.core.model.Source
@@ -84,6 +85,10 @@ class ScreensRenderTest {
         val map = Robolectric.buildActivity(MapActivity::class.java).setup()
         idle(1500); shot(map.get().window.decorView, "$tag-14-map")
         map.pause().stop().destroy()
+        val ring = Robolectric.buildActivity(RingActivity::class.java,
+            android.content.Intent().putExtra("title", "Reminder").putExtra("text", "Study economics").putExtra("ids", longArrayOf(1L))).setup()
+        idle(900); shot(ring.get().window.decorView, "$tag-15-alarm")
+        ring.pause().stop().destroy()
     }
 
     @Test fun neon() = run(Look.NEON, "neon")
