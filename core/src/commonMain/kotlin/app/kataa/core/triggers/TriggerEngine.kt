@@ -19,7 +19,10 @@ data class Alert(
     val memories: List<Memory>,
     /** Keeps coming back until marked done. */
     val persistent: Boolean,
-)
+) {
+    /** Alarms and "nag until done" reminders ring like an alarm clock (sound in silent mode, full-screen); others are notifications. */
+    val ring: Boolean get() = persistent
+}
 
 /**
  * Turns OS events (alarm fired, arrived at a place, car connected) into notifications, and keeps
@@ -41,6 +44,8 @@ class TriggerEngine(private val core: KataaCore) {
     fun onAlarm(nowMs: Long): List<Alert> = core.db.transaction {
         core.reminders.dueTimeReminders(nowMs).mapNotNull { r ->
             val m = core.memories.get(r.memoryId) ?: return@mapNotNull null
+            // How late was it? Over 2 minutes is flagged LATE in the diagnostics log.
+            (r.snoozeUntil ?: r.fireAt)?.let { core.diagnostics.reminderFired(r.id, it, nowMs) }
             fire(r, nowMs)
             Alert("r${r.id}", title(r), m.body, listOf(r), listOf(m), r.persistent)
         }
@@ -91,6 +96,16 @@ class TriggerEngine(private val core: KataaCore) {
     fun notNow(reminderId: Long) = core.reminders.rearm(reminderId)
 
     private fun fire(r: Reminder, nowMs: Long) {
+        // "At 8:30 or when I get home": once one of the two has fired, the other must not remind about the same thing again.
+        if (r.rrule == null && !r.persistent) {
+            // Only the other kind: a fired time reminder cancels its place twin, a fired place reminder cancels its time twin.
+            val firedIsTime = if (r.type == ReminderType.TIME) 1 else 0
+            core.db.execute(
+                "UPDATE reminders SET status = 'DONE' WHERE memory_id = ? AND id <> ? AND status = 'SCHEDULED' AND rrule IS NULL AND persistent = 0 " +
+                    "AND ((? = 1 AND type <> 'TIME') OR (? = 0 AND type = 'TIME'))",
+                r.memoryId, r.id, firedIsTime, firedIsTime,
+            )
+        }
         val next = if (r.type == ReminderType.TIME && r.rrule != null && r.fireAt != null) {
             Recurrence.next(r.fireAt, r.rrule, r.tz?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault(), afterMs = nowMs)
         } else null

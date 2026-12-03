@@ -1,6 +1,8 @@
 package app.kataa.ui
 
 import android.Manifest
+import app.kataa.core.nlu.ObjectLocation
+import app.kataa.core.nlu.Text as NluText
 import android.app.AlarmManager
 import android.app.AlertDialog
 import android.app.KeyguardManager
@@ -47,6 +49,9 @@ import app.kataa.core.lists.ListKey
 import app.kataa.core.nlu.Text
 import app.kataa.core.memory.Secrets
 import app.kataa.core.model.MemoryEdit
+import app.kataa.core.Features
+import app.kataa.triggers.Reliability
+import app.kataa.triggers.RingService
 import app.kataa.core.model.Category
 import app.kataa.core.model.Memory
 import app.kataa.core.model.MemoryKind
@@ -246,13 +251,91 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         collecting?.cancel(); collecting = null
+        // Coming back within 30 seconds does not ask again.
+        if (appUnlocked) unlockedUntil = System.currentTimeMillis() + 30_000
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
+        applyScreenSecurity()
+        if (Look.appLock(this) && !(appUnlocked && System.currentTimeMillis() < unlockedUntil)) { lockScreen(); return }
+        if (walkResume) { walkResume = false; main.post { askReminderPermissions(next = true) } }
         refreshHome()
         app.ensureMind()
+        welcomeOrCheck()
+    }
+
+    // ---------------------------------------------------------------- app lock
+    private var appUnlocked = false
+    private var unlockedUntil = Long.MAX_VALUE
+    private var cover: View? = null
+
+    /** With the lock on, the recent-apps picture and screenshots are blank. */
+    private fun applyScreenSecurity() {
+        if (Look.appLock(this) || app.privateUnlocked) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    /** Covers everything until the phone's own fingerprint, face, pattern or PIN says yes. */
+    private fun lockScreen() {
+        appUnlocked = false
+        if (cover == null) {
+            cover = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true
+                setBackgroundColor(look.bg)
+                addView(ui.text(26f, 800, look.fg, Gravity.CENTER).apply { text = "Kataa is locked" })
+                addView(ui.text(16f, 700, look.accent, Gravity.CENTER).apply {
+                    text = "Unlock"; setPadding(ui.dpi(32f), ui.dpi(18f), ui.dpi(32f), ui.dpi(18f)); background = ui.glass()
+                    setOnClickListener { askAppUnlock() }
+                }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ui.dpi(24f) })
+            }
+            addContentView(cover, android.view.ViewGroup.LayoutParams(-1, -1))
+        }
+        cover!!.visibility = View.VISIBLE
+        // Coming back from a cancelled prompt must not pop it up again at once; the Unlock button asks again.
+        if (System.currentTimeMillis() - lastUnlockAsk > 2_000) askAppUnlock()
+    }
+
+    private var lastUnlockAsk = 0L
+
+    private fun askAppUnlock() {
+        lastUnlockAsk = System.currentTimeMillis()
+        // The phone's screen lock was removed since the lock was turned on: never lock the person out.
+        if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) { Look.setAppLock(this, false); onAppUnlocked(); return }
+        withUnlock { onAppUnlocked() }
+    }
+
+    private fun onAppUnlocked() {
+        appUnlocked = true; unlockedUntil = Long.MAX_VALUE
+        cover?.visibility = View.GONE
+        refreshHome(); app.ensureMind(); welcomeOrCheck()
+    }
+
+    /** First launch: one plain screen about what Kataa does and sets up reminders. Later: warn (at most daily) if reminders could be late. */
+    private fun welcomeOrCheck() {
+        val prefs = getSharedPreferences("kataa_notices", MODE_PRIVATE)
+        if (!prefs.getBoolean("welcomed", false)) {
+            prefs.edit().putBoolean("welcomed", true).apply()
+            dialog().setTitle("Welcome to Kataa")
+                .setMessage("Say or type what you want to remember, like \"my passport is in the top drawer\" or \"remind me at 5 pm to call mom\". Later ask \"where is my passport?\".\n\nEverything stays on this phone. Let's set up reminders so they ring on time.")
+                .setPositiveButton("Set up reminders") { _, _ -> askReminderPermissions(next = false, places = false) }
+                .setNegativeButton("Later", null).show()
+            return
+        }
+        if (System.currentTimeMillis() - prefs.getLong("check_warned", 0) < 24 * 60 * 60 * 1000L) return
+        val problem = Reliability.problems(this).firstOrNull() ?: return
+        app.cores.worker.execute {
+            val waiting = runCatching { app.cores.core.reminders.active().any { it.type == ReminderType.TIME } }.getOrDefault(false)
+            if (!waiting) return@execute
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                prefs.edit().putLong("check_warned", System.currentTimeMillis()).apply()
+                dialog().setTitle("Reminders may not ring on time").setMessage("${problem.title}. ${problem.why}")
+                    .setPositiveButton("Fix") { _, _ -> runCatching { startActivity(problem.fix) } }
+                    .setNegativeButton("Not now", null).show()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -558,7 +641,7 @@ class MainActivity : ComponentActivity() {
                 // One sentence, several things: show an answer if one was asked, else one "Done" for all.
                 // A question Kataa asked (AM or PM? is this password right? where is it?) needs its card.
                 val asks = r.replies.lastOrNull {
-                    it is Reply.PickTime || it is Reply.ConfirmSecret || it is Reply.NeedsPlace || it is Reply.NeedsTime ||
+                    it is Reply.PickTime || it is Reply.ConfirmSecret || it is Reply.NeedsPlace || it is Reply.NeedsTime || it is Reply.ConfirmHeard || it is Reply.WhichOne ||
                         it is Reply.ListeningForIdea || it is Reply.ListeningForList || it is Reply.ListeningForJournal || (it is Reply.NotFound && it.askFor != null)
                 }
                 val answer = r.replies.firstOrNull { it is Reply.Answer || it is Reply.NeedsUnlock || it is Reply.NotFound }
@@ -605,6 +688,9 @@ class MainActivity : ComponentActivity() {
             is Reply.NotFound -> if (r.askFor != null) askForFact(r) else showNotFound(heard)
             is Reply.ConfirmSecret -> confirmSecretCard(r)
             is Reply.PickTime -> pickTimeCard(r)
+            Reply.RudeSkipped -> showMessage(ReplyText.of(r))
+            is Reply.WhichOne -> whichOneCard(heard, r)
+            is Reply.ConfirmHeard -> confirmHeardCard(r)
             Reply.NotSaved -> showMessage(ReplyText.of(r))
             is Reply.Agenda -> { session.dismiss(); openReminders(r.label.takeIf { it != "coming up" }) }
             is Reply.TaskListReply -> { session.dismiss(); openList(r.list.key, ReplyText.of(r)) }
@@ -844,14 +930,17 @@ class MainActivity : ComponentActivity() {
             }, LinearLayout.LayoutParams(ui.dpi(40f), ui.dpi(40f)))
         }
         list.addView(search, LinearLayout.LayoutParams(-1, ui.dpi(54f)).apply { topMargin = ui.dpi(18f) })
-        // Quick ways in: the journal, everything by date, and the lists.
+        // Quick ways in. Journal, everything-by-date and lists are frozen extras (see Features); Reminders stays.
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            for ((label, go) in listOf<Pair<String, () -> Unit>>(
-                "Journal" to { openJournal(kDate(java.time.LocalDate.now())) },
-                "Everything" to { openTimeline() },
-                "Lists" to { openReminders() },
-            )) addView(ui.text(14.5f, 700, look.fg, Gravity.CENTER).apply {
+            val chips = buildList<Pair<String, () -> Unit>> {
+                if (Features.extras) {
+                    add("Journal" to { openJournal(kDate(java.time.LocalDate.now())) })
+                    add("Everything" to { openTimeline() })
+                }
+                add((if (Features.extras) "Lists" else "Reminders") to { openReminders() })
+            }
+            for ((label, go) in chips) addView(ui.text(14.5f, 700, look.fg, Gravity.CENTER).apply {
                 text = label; background = ui.glass(); setPadding(ui.dpi(16f), ui.dpi(10f), ui.dpi(16f), ui.dpi(10f))
                 setOnClickListener { go() }; ui.pressable(this)
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ui.dpi(8f) })
@@ -863,9 +952,9 @@ class MainActivity : ComponentActivity() {
 
         app.cores.worker.execute {
             val c = runCatching { app.cores.core }.getOrElse { e -> runOnUiThread { loadFailed(e) }; return@execute }
-            val cats = runCatching { c.categories.list().filter { it.memoryCount > 0 }.sortedByDescending { it.memoryCount } }.getOrDefault(emptyList())
-            val journalIds = runCatching { c.memories.recent(30).filter { c.journal.isJournal(it.id) }.map { it.id }.toSet() }.getOrDefault(emptySet())
-            val mem = runCatching { c.memories.recent(30).filter { it.id !in journalIds } }.getOrDefault(emptyList())
+            val cats = if (!Features.extras) emptyList() else runCatching { c.categories.list().filter { it.memoryCount > 0 }.sortedByDescending { it.memoryCount } }.getOrDefault(emptyList())
+            val journalIds = runCatching { c.memories.recent(200).filter { c.journal.isJournal(it.id) }.map { it.id }.toSet() }.getOrDefault(emptySet())
+            val mem = runCatching { c.memories.recent(200).filter { it.id !in journalIds } }.getOrDefault(emptyList())
             val priv = runCatching { c.memories.privateIds(mem.map { it.id }) }.getOrDefault(emptySet())
             val total = runCatching { c.memories.countLive() }.getOrDefault(0L)
             runOnUiThread {
@@ -879,9 +968,59 @@ class MainActivity : ComponentActivity() {
                 }
                 var n = 0
                 cats.chunked(3).forEach { row -> shelves.addView(shelf(row, n)); n += row.size }
-                addMemoryRows(recent, mem, if (app.privateUnlocked) emptySet() else priv)
+                val lockedIds = if (app.privateUnlocked) emptySet() else priv
+                val showAll = { recent.removeAllViews(); addMemoryRows(recent, mem, lockedIds) }
+                if (cats.isEmpty()) shelves.addView(folderTiles(mem, priv) { title, items ->
+                    recent.removeAllViews()
+                    recent.addView(ui.text(15f, 800, look.accent).apply {
+                        text = "‹ All  ·  $title"; setPadding(0, ui.dpi(22f), 0, ui.dpi(6f)); setOnClickListener { showAll() }
+                    })
+                    items.forEachIndexed { i, m -> recent.addView(memoryRow(m, i, m.id in lockedIds)) }
+                    if (items.isEmpty()) recent.addView(ui.text(15f, 500, look.dim).apply { text = "Nothing here yet."; setPadding(0, ui.dpi(12f), 0, 0) })
+                })
+                showAll()
             }
         }
+    }
+
+    /** Four colour folders at the top of Memories: Things, Reminders, Private, Notes. Tap one to filter the list below. */
+    private fun folderTiles(mem: List<Memory>, privIds: Set<Long>, onOpen: (String, List<Memory>) -> Unit): View {
+        fun isPriv(m: Memory) = m.id in privIds || Secrets.looksSecret(m)
+        val priv = mem.filter(::isPriv)
+        val things = mem.filter { it.kind == MemoryKind.OBJECT_LOCATION && !isPriv(it) }
+        val reminders = mem.filter { it.kind == MemoryKind.REMINDER && !isPriv(it) }
+        val taken = (things + reminders + priv).map { it.id }.toSet()
+        val notes = mem.filter { it.id !in taken }
+        data class Tile(val name: String, val sub: String, val icon: Int, val color: Int, val items: List<Memory>)
+        val tiles = listOf(
+            Tile("Things", "keys, items", R.drawable.ic_map, look.accent, things),
+            Tile("Reminders", "to do", R.drawable.ic_bell, look.accent2, reminders),
+            Tile("Private", "locked", R.drawable.ic_lock, 0xFFA98BFF.toInt(), priv),
+            Tile("Notes", "everything else", R.drawable.ic_grid, 0xFFFF8FB0.toInt(), notes))
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ui.dpi(20f), 0, 0) }
+        tiles.chunked(2).forEach { pair ->
+            grid.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                pair.forEachIndexed { i, t ->
+                    addView(FrameLayout(this@MainActivity).apply {
+                        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(NebulaView.withAlpha(t.color, if (look.light) 0.45f else 0.38f), look.glass)).apply {
+                            cornerRadius = ui.dp(26f); setStroke(ui.dpi(1f), look.glassLine) }
+                        addView(ui.icon(t.icon, 22f, Color.WHITE).apply {
+                            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(NebulaView.withAlpha(t.color, 0.85f)) }
+                            setPadding(ui.dpi(11f), ui.dpi(11f), ui.dpi(11f), ui.dpi(11f))
+                        }, FrameLayout.LayoutParams(ui.dpi(44f), ui.dpi(44f), Gravity.TOP or Gravity.START).apply { leftMargin = ui.dpi(16f); topMargin = ui.dpi(16f) })
+                        addView(LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(ui.text(19f, 800).apply { text = t.name })
+                            addView(ui.text(13.5f, 500, look.dim).apply { text = "${t.items.size} · ${t.sub}" })
+                        }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { leftMargin = ui.dpi(16f); bottomMargin = ui.dpi(14f) })
+                        setOnClickListener { onOpen(t.name, t.items) }; ui.pressable(this)
+                    }, LinearLayout.LayoutParams(0, ui.dpi(138f), 1f).apply { if (i == 0) marginEnd = ui.dpi(6f) else marginStart = ui.dpi(6f) })
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(12f) })
+        }
+        return grid
     }
 
     private fun emptyState(title: String, body: String) = LinearLayout(this).apply {
@@ -1047,6 +1186,7 @@ class MainActivity : ComponentActivity() {
                 .filter { ListKey.dayOf(it.key)?.let { d -> d >= today } ?: true }
             runOnUiThread {
                 if (scene != Scene.REMINDERS) return@runOnUiThread
+                if (!Features.extras) return@runOnUiThread
                 lists.addView(sectionLabel("Lists"))
                 views.forEach { v ->
                     val name = when (v.label) { "today" -> "Today's to-do list"; "tomorrow" -> "Tomorrow"; "this month" -> "This month's goals"; else -> v.label.replaceFirstChar { it.uppercase() } }
@@ -1148,6 +1288,20 @@ class MainActivity : ComponentActivity() {
             }.show()
         })
         list.addView(modeText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        fun voiceSwitch(title: String, note: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(ui.text(16f, 600).apply { text = title }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Switch(this@MainActivity).apply {
+                    isChecked = get(); thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                    setOnCheckedChangeListener { _, on -> set(on) }
+                })
+            }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+            list.addView(ui.text(13.5f, 500, look.dim).apply { text = note }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        }
+        voiceSwitch("Ask when unsure", "A very short note I might have misheard is checked with you before it is saved.", { Look.askUnsure(this) }) { Look.setAskUnsure(this, it) }
+        voiceSwitch("Ask which one", "Several keys saved? I ask which key you mean.", { Look.askWhich(this) }) { Look.setAskWhich(this, it) }
+        voiceSwitch("Leave out rude words", "Rude words are left out of what I save. If that is all you said, nothing is saved.", { Look.filterRude(this) }) { Look.setFilterRude(this, it) }
         sectionTitle("Smart mode")
         val mindNow = app.mind
         val mindDetail = ui.text(13.5f, 500, look.dim)
@@ -1190,16 +1344,85 @@ class MainActivity : ComponentActivity() {
         }
         refreshMind = refresh
         main.postDelayed(refresh, 2000)
+        sectionTitle("Voice and privacy")
+        list.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text(16f, 600).apply { text = "Lock Kataa" }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Switch(this@MainActivity).apply {
+                isChecked = Look.appLock(this@MainActivity)
+                thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                setOnCheckedChangeListener { b, on ->
+                    if (on && getSystemService(KeyguardManager::class.java).isDeviceSecure.not()) {
+                        b.isChecked = false
+                        Toast.makeText(this@MainActivity, "Set a screen lock (PIN, pattern or fingerprint) on this phone first.", Toast.LENGTH_LONG).show()
+                    } else { Look.setAppLock(this@MainActivity, on); appUnlocked = true; unlockedUntil = Long.MAX_VALUE; applyScreenSecurity() }
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+        list.addView(ui.text(13.5f, 500, look.dim).apply { text = "Asks for your fingerprint, face, pattern or PIN when you open Kataa, and hides Kataa in the recent-apps list." },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(ui.text(16f, 600).apply { text = "Online voice (Google)" }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Switch(this@MainActivity).apply {
+                isChecked = Look.onlineVoice(this@MainActivity)
+                thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                setOnCheckedChangeListener { _, on -> Look.setOnlineVoice(this@MainActivity, on) }
+            })
+        }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+        list.addView(ui.text(13.5f, 500, look.dim).apply {
+            text = "On: when you are online, your phone's Google app hears your voice to turn it into words (more accurate). Off, or offline: Kataa's own recognizer works on the phone and your voice never leaves it. Passwords are best typed."
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(settingsRow("Share diagnostics", "A short log kept only on this phone: sentences Kataa didn't understand and how late reminders were. Nothing is sent unless you share it.") { shareDiagnostics() })
         sectionTitle("Reminders")
         list.addView(settingsRow("My places", "Pin home, gym or any place on the map, with how close counts") { startActivity(MapActivity.intent(this)) })
-        list.addView(settingsRow("Allow reminders", "Notifications, location for store reminders, exact alarms, car Bluetooth") { askReminderPermissions(next = false) })
+        val checkText = ui.text(13.5f, 500, look.dim).apply { text = Reliability.summary(this@MainActivity) }
+        list.addView(settingsRow("Reminder check", "Is this phone set up so reminders ring on time? Tap to fix the first problem.") {
+            Reliability.problems(this).firstOrNull()?.let { runCatching { startActivity(it.fix) } }
+        })
+        list.addView(checkText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        list.addView(settingsRow("Test the alarm now", "Rings right now the way a reminder will: sound, vibration and a full-screen card. Follows your two ring switches below.") {
+            runCatching { RingService.start(this, "Test alarm", "This is how your reminders will ring.", LongArray(0)) }
+        })
+        fun switchRow(title: String, note: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(ui.text(16f, 600).apply { text = title }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Switch(this@MainActivity).apply {
+                    isChecked = get()
+                    thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                    setOnCheckedChangeListener { _, on -> set(on) }
+                })
+            }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+            list.addView(ui.text(13.5f, 500, look.dim).apply { text = note },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        }
+        switchRow("Ring for every reminder", "Alarms and \"keep reminding me\" reminders always ring like an alarm clock. Turn this on to ring for every timed reminder.",
+            { Look.ringAll(this) }) { Look.setRingAll(this, it) }
+        switchRow("Ring when the phone is on vibrate", "The alarm sound still plays even with the phone's switch on vibrate.",
+            { Look.ringInVibrate(this) }) { Look.setRingInVibrate(this, it) }
+        switchRow("Ring when the phone is silent", "The alarm sound still plays even with the phone's switch on silent. Off means silent stays silent.",
+            { Look.ringInSilent(this) }) { Look.setRingInSilent(this, it) }
+        list.addView(settingsRow("Allow reminders", "Notifications, exact alarms, and location for store reminders") { askReminderPermissions(next = false) })
         sectionTitle("Backup")
-        list.addView(settingsRow("Backup, restore and car", "Save an encrypted backup, restore one, pick your car's Bluetooth") {
+        val lastBackup = getSharedPreferences("kataa_notices", MODE_PRIVATE).getLong("last_backup", 0)
+        val backupNote = if (lastBackup == 0L) "Never backed up. If you lose this phone, your memories are gone." else "Last backup ${(System.currentTimeMillis() - lastBackup) / 86_400_000L} days ago."
+        list.addView(settingsRow("Backup and restore", "$backupNote Save an encrypted backup (it is checked right after saving) or restore one.") {
             startActivity(Intent(this, DevConsoleActivity::class.java))
         })
         list.addView(ui.text(13.5f, 500, look.dim).apply {
-            text = "Everything you save stays on this phone, encrypted. Kataa never sends your memories anywhere.\n3D objects: Microsoft Fluent Emoji (MIT). Fonts: Space Grotesk, Manrope, Nunito (OFL). Shop map: © OpenStreetMap contributors (ODbL)."
+            text = "Everything you save stays on this phone, encrypted. Kataa never sends your memories anywhere. The only thing that can leave is your voice, and only through Google's online voice if you leave it on above.\n3D objects: Microsoft Fluent Emoji (MIT). Fonts: Space Grotesk, Manrope, Nunito (OFL). Shop map: © OpenStreetMap contributors (ODbL)."
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(34f) })
+    }
+
+    private fun shareDiagnostics() {
+        app.cores.worker.execute {
+            val text = runCatching { app.cores.core.diagnostics.export() }.getOrElse { "No diagnostics yet." }
+            runOnUiThread {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Kataa diagnostics").putExtra(Intent.EXTRA_TEXT, text), "Share diagnostics"))
+            }
+        }
     }
 
     private fun settingsRow(title: String, detail: String, onClick: () -> Unit) = LinearLayout(this).apply {
@@ -1214,17 +1437,21 @@ class MainActivity : ComponentActivity() {
     /** Which step of the reminder permission walk we're on; each step is asked once per tap, so a "deny" never loops. */
     private var permStep = 0
 
-    private fun askReminderPermissions(next: Boolean) {
+    /** Welcome asks only what time reminders need; location comes from Settings > Allow reminders (store reminders). */
+    private var walkPlaces = true
+    /** Set while a settings page opened by the permission walk is on screen; coming back continues with the next step. */
+    private var walkResume = false
+
+    private fun askReminderPermissions(next: Boolean, places: Boolean = true) {
         permStep = if (next) permStep + 1 else 0
+        if (!next) walkPlaces = places
         val first = buildList {
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (walkPlaces) { add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION) }
         }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         when {
             permStep == 0 && first.isNotEmpty() -> reminderPermissions.launch(first.toTypedArray())
-            permStep <= 1 && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+            permStep <= 1 && walkPlaces && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
                 checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED -> {
                 permStep = 1
                 // Android shows this as a settings page: the user has to pick "Allow all the time".
@@ -1234,7 +1461,14 @@ class MainActivity : ComponentActivity() {
             permStep <= 2 && Build.VERSION.SDK_INT >= 31 && !getSystemService(AlarmManager::class.java).canScheduleExactAlarms() -> {
                 permStep = 2
                 Toast.makeText(this, "Turn on alarms so reminders ring on time", Toast.LENGTH_LONG).show()
+                walkResume = true
                 runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+            }
+            permStep <= 3 && !getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) -> {
+                permStep = 3
+                Toast.makeText(this, "Set Kataa to Unrestricted so the phone doesn't put reminders to sleep", Toast.LENGTH_LONG).show()
+                walkResume = true
+                runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
             }
             else -> {
                 app.cores.worker.execute { runCatching { Triggers.refreshAll(this) } }
@@ -1277,6 +1511,30 @@ class MainActivity : ComponentActivity() {
                 openDialog = null; session.confirmSecret(value.text.toString(), service.text.toString())
             }
             .setNegativeButton("Don't save") { _, _ -> openDialog = null; session.cancelSecret() }
+            .show()
+    }
+
+    /** "Which key?": tap the one you mean and its answer shows. */
+    private fun whichOneCard(heard: String, r: Reply.WhichOne) {
+        showMessage(ReplyText.of(r), keepOpen = true)
+        openDialog = dialog().setTitle("Which ${r.subject}?")
+            .setItems(r.options.map { it.subject?.replaceFirstChar { c -> c.uppercase() } ?: it.body }.toTypedArray()) { _, i ->
+                openDialog = null
+                val m = r.options[i]
+                val where = ObjectLocation.extract(NluText.normalize(m.body))?.location
+                showAnswer(heard, m, NluText.sentence(where ?: m.body))
+            }
+            .setNegativeButton("Never mind") { _, _ -> openDialog = null; session.forget() }
+            .setOnCancelListener { openDialog = null; session.forget() }
+            .show()
+    }
+
+    /** "Did you mean this?" for a very short note that might be a mishearing. */
+    private fun confirmHeardCard(r: Reply.ConfirmHeard) {
+        showMessage(ReplyText.of(r), keepOpen = true)
+        openDialog = dialog().setTitle("Did you mean this?").setMessage("“${r.text}”").setCancelable(false)
+            .setPositiveButton("Yes, save it") { _, _ -> openDialog = null; session.confirmHeard(r.text) }
+            .setNegativeButton("No") { _, _ -> openDialog = null; session.forget() }
             .show()
     }
 
@@ -1338,11 +1596,11 @@ class MainActivity : ComponentActivity() {
     private var afterUnlock: (() -> Unit)? = null
     private val unlockThen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val next = afterUnlock; afterUnlock = null
-        if (res.resultCode == RESULT_OK) { app.unlockPrivateFor(60_000); next?.invoke() }
+        if (res.resultCode == RESULT_OK) { app.unlockPrivateFor(60_000); applyScreenSecurity(); next?.invoke() }
     }
 
     private fun withUnlock(then: () -> Unit) {
-        if (app.privateUnlocked) { then(); return }
+        if (app.privateUnlocked && !(Look.appLock(this) && !appUnlocked)) { then(); return }
         val km = getSystemService(KeyguardManager::class.java)
         @Suppress("DEPRECATION")
         val i = km.createConfirmDeviceCredentialIntent("Unlock Private", "To see your password")

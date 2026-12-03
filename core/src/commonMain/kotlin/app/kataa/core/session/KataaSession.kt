@@ -199,6 +199,11 @@ class KataaSession(
         if (_state.value is KataaState.Done || _state.value is KataaState.Failed) _state.value = KataaState.Idle
     }
 
+    @kotlin.concurrent.Volatile private var confirmedOnce = false
+
+    /** "Yes, save it" on a "did you mean this?" card: the same words again, this time without the question. */
+    fun confirmHeard(text: String) { confirmedOnce = true; submit(text, voice = true) }
+
     private fun submit(text: String, voice: Boolean) {
         _state.value = KataaState.Thinking(text)
         runOnCore {
@@ -211,12 +216,36 @@ class KataaSession(
         }
     }
 
-    private fun handleOnCore(text: String, voice: Boolean) {
+    private var vocab: List<String> = emptyList()
+    private var vocabAt = 0L
+
+    private fun vocabulary(c: KataaCore): List<String> {
+        val now = context().nowMs
+        if (vocabAt == 0L || now - vocabAt > 10 * 60_000L) { vocab = runCatching { c.places.vocabulary() }.getOrDefault(vocab); vocabAt = now }
+        return vocab
+    }
+
+    private fun handleOnCore(text0: String, voice: Boolean) {
         run {
             val c = core()
+            // Spoken text is repaired first: Kataa's own phrases, and shop and place names matched by sound.
+            val text = if (voice && !app.kataa.core.diag.Diagnostics.looksPrivate(text0)) app.kataa.core.nlu.SpeechFixes.fix(text0, vocabulary(c)) else text0
+            val skipAsking = confirmedOnce; confirmedOnce = false
             val ctx = context().let { if (voice) it.copy(source = app.kataa.core.model.Source.VOICE) else it.copy(source = app.kataa.core.model.Source.TEXT) }
+                .let { if (skipAsking) it.copy(askUnsure = false) else it }
             val previous = awaiting
+            // The same words twice within a few seconds (a double tap, the live text and the final text both
+            // arriving) are one request: show the first answer again and save nothing new.
+            val key = app.kataa.core.nlu.Text.normalize(text)
+            if (previous == null && key.isNotEmpty() && key == lastKey && ctx.nowMs - lastAtMs < DUPLICATE_WINDOW_MS && lastReply != null) {
+                c.diagnostics.log(app.kataa.core.diag.Diagnostics.KIND_DUPLICATE, "same sentence within ${(ctx.nowMs - lastAtMs) / 1000}s")
+                _state.value = KataaState.Done(text, lastReply!!)
+                return@run
+            }
+            val t0 = ctx.nowMs.let { kotlin.time.TimeSource.Monotonic.markNow() }
             var reply = if (previous != null) c.assistant.followUp(previous, text, ctx) else c.assistant.handle(text, ctx)
+            val tookMs = t0.elapsedNow().inWholeMilliseconds
+            if (tookMs > 1500) c.diagnostics.log("SLOW", "understanding took $tookMs ms")
             if (reply == Reply.NeedsLocation) {
                 // "this is Big Mart" with no recent fix: get one now and try again.
                 freshLocation?.invoke()?.let { loc -> reply = c.assistant.handle(text, ctx.copy(location = loc)) }
@@ -226,6 +255,8 @@ class KataaSession(
                 r is Reply.PickTime || (r is Reply.NotFound && r.askFor != null) ||
                 r is Reply.ListeningForIdea || r is Reply.ListeningForList || r is Reply.ListeningForJournal
             awaiting = if (reply is Reply.Several) (reply as Reply.Several).replies.lastOrNull(::asks) else reply.takeIf(::asks)
+            if (previous == null) { lastKey = key; lastAtMs = ctx.nowMs; lastReply = reply.takeIf { awaiting == null && isPlainSave(it) } }
+            noteForDiagnostics(c, reply, if (previous is Reply.ConfirmSecret) "" else text)
             _state.value = KataaState.Done(text, reply)
             // Embedding and categories happen after the answer is on screen; a failure there must not
             // turn a saved memory into an error.
@@ -233,7 +264,28 @@ class KataaSession(
         }
     }
 
+    private var lastKey: String? = null
+    private var lastAtMs: Long = 0
+    private var lastReply: Reply? = null
+
+    /** Only plain saves and answers are safe to show again; cancel, undo and corrections must run every time they are said. */
+    private fun isPlainSave(r: Reply) = r is Reply.Saved || r is Reply.AlreadySaved || r is Reply.Answer || r is Reply.PlaceSaved || r is Reply.ReminderSet
+
+    private fun noteForDiagnostics(c: KataaCore, reply: Reply, text: String) {
+        val d = app.kataa.core.diag.Diagnostics
+        when (reply) {
+            is Reply.NeedsClarification -> c.diagnostics.log(d.KIND_UNCLEAR, text)
+            is Reply.Corrected -> c.diagnostics.log(d.KIND_CORRECTION, text)
+            is Reply.Undone -> c.diagnostics.log(d.KIND_UNDO, text)
+            is Reply.AlreadySaved -> c.diagnostics.log(d.KIND_DUPLICATE, "already saved")
+            is Reply.NotFound -> c.diagnostics.log("NOT_FOUND", text)
+            else -> Unit
+        }
+    }
+
     private fun fail(error: SpeechError) {
         _state.value = if (error == SpeechError.NO_SPEECH) KataaState.Idle else KataaState.Failed(error)
     }
+
+    private companion object { const val DUPLICATE_WINDOW_MS = 10_000L }
 }

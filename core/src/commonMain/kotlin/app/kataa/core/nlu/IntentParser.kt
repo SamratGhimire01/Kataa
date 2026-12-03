@@ -83,8 +83,10 @@ sealed interface Understanding {
  * classifier and the optional on-device LLM can later handle what these rules leave as [Understanding.Unclear].
  */
 object IntentParser {
+    private val THAT_IS_WRONG_IT_IS = Regex("^that is (?:wrong|not right|incorrect)\\b[\\s,:-]*(?:it is|they are|it was|they were)\\b")
+    private val WHEN_I_AM = Regex("\\b(?:when|once|whenever|as soon as) (?:i|we)\\b")
     private val UNDO = Regex("^(?:undo|undo that|forget that|forget it|delete that|delete the last one|remove that|scratch that|never mind|nevermind|cancel that|that is wrong delete it)$")
-    private val CORRECT = Regex("^(?:actually|no|nope|correction|sorry|i mean|i meant|wait)\\b[\\s,:-]*(?:it is|they are|it was|they were|i said)?\\s*(.+)$")
+    private val CORRECT = Regex("^(?:actually|no|nope|correction|sorry|i mean|i meant|wait|that is wrong|that is not right|that is incorrect)\\b[\\s,:-]*(?:it is|they are|it was|they were|i said)?\\s*(.+)$")
     private val CREATE_CATEGORY = Regex("^(?:please )?(?:make|create|add|start|new)(?: me)? (?:a )?(?:new )?(?:category|folder|section)(?: called| named| for)? (.+?)(?: for (.+))?$")
     private val BROWSE = Regex("^(?:show|open|list|see)(?: me)?(?: all)?(?: of)?(?: my)? (.+?)(?: stuff| things| notes| memories| category| items| list)?$")
     private val SAVE_PLACE_EXPLICIT = Regex("^(?:this is|this place is|here is|mark this(?: place)? as|save this(?: place| spot| location)? as|call this(?: place)?|remember this place as|remember this(?: place)? is) (?:the |my |a )?(.+)$")
@@ -93,7 +95,7 @@ object IntentParser {
     private val WHERE = Regex("^where(?: is| are| was| were| did i (?:put|leave|keep|park|hide|place|store|drop)| have i (?:put|left|kept|parked)| do i keep| i put| is it that i (?:put|left))?(?: my| the| our)? (.+?)(?: again| now| at)?$")
     private val WHERE_PARKED = Regex("^where (?:did|have) (?:i|we) park(?:ed)?(?: the car| my car)?(?: again)?$|^where is (?:my |the )?(?:car|parking)$")
     private val QUESTION_START = Regex("^(?:give me|get me|tell me|show me|send me|i need(?! to\\b(?! know\\b))|i want to know|i forgot|i do not remember|remind me what|what|when|where|who|whom|which|why|how|whose|is|are|was|were|do|does|did|can|could|have|has|had|will|should|would|tell me|find|search|look up|show me|any idea|do you know|remind me what|what about)\\b")
-    private val REMIND_CUE = Regex("\\bremind me\\b|^(?:please )?remind (?:to|about)\\b|\\b(?:alert|notify|ping|nudge) me\\b|^(?:remember|do not forget|make sure i|make sure to|do not let me forget) to\\b|^(?:do not let me forget|do not forget|never let me forget)\\b|\\bnag me\\b|\\bkeep reminding me\\b")
+    private val REMIND_CUE = Regex("\\bremind me\\b|^(?:please )?remind (?:to|about)\\b|\\b(?:alert|notify|ping|nudge) me\\b|^(?:remember|do not forget|make sure i|make sure to|do not let me forget) to\\b|^(?:do not let me forget|do not forget|never let me forget)\\b|^reminder (?:to|about)\\b|\\bnag me\\b|\\bkeep reminding me\\b")
     private val OBLIGATION = Regex("\\b(?:i |we )?(?:have to|need to|must|should|got to|gotta|ought to)\\b")
     private val PERSISTENT = Regex("\\b(?:keep reminding me|nag me|until i (?:do it|mark it|say done|finish)|do not let me forget|important|really important|must not forget)\\b")
     private val LOG_DONE = Regex("^(?:i |we )(?:just |already |have |have just )*(took|locked|fed|paid|turned off|switched off|turned on|switched on|closed|watered|gave|called|sent|charged|cleaned|took out|unplugged|plugged in|finished|did|submitted|returned|ate|drank|shut)\\b\\s*(.*)$")
@@ -102,7 +104,9 @@ object IntentParser {
         "^(?:what|anything)(?: else)?(?: do| have)? (?:i|we) (?:have|got|need to do|have to do|have planned)(?: to do| planned| on)?(?: (today|tonight|tomorrow|this week|now))?$" +
             "|^(?:what are|what is|show|list|show me|tell me|read|read me|what about)(?: all)?(?: of)? my (?:reminders|tasks|plans|plan|to dos|todos|to do list|schedule|agenda)(?: for)?(?: (today|tonight|tomorrow|this week))?$" +
             "|^(?:do i have |are there |i have )?any (?:reminders|tasks|plans)(?: for)?(?: (today|tonight|tomorrow|this week))?$" +
-            "|^(?:my )?(?:reminders|agenda|schedule|plans)(?: for)?(?: (today|tonight|tomorrow|this week))?$",
+            "|^(?:my )?(?:reminders|agenda|schedule|plans)(?: for)?(?: (today|tonight|tomorrow|this week))?$" +
+            "|^(?:what is|what's|whats) (?:on|planned|happening)(?: for)?(?: (today|tonight|tomorrow|this week))?$" +
+            "|^do i have (?:a |any )?(?:reminders?|tasks?|plans?)(?: for| on)?(?: (today|tonight|tomorrow|this week))?$",
     )
     private val IDEA = Regex("^(?:i |we )?(?:have |have got |got |have just got |just got )?(?:a |an |one |another |a new |new |big |a big )?(?:idea|thought)(?: for you| to save)?$" +
         "|^(?:note|save|write|remember|take)(?: down)? (?:this|my|an|a|one)(?: new)? idea$|^(?:let me|i want to|i wanna) (?:tell you|share)(?: an| my| one)? (?:idea|something|a thought)$|^(?:listen|start) idea(?: mode)?$|^idea time$")
@@ -135,6 +139,7 @@ object IntentParser {
     private val KEY_VALUE = Regex("^(?:my|our|the) ((?:[a-z0-9']+ ){0,3}?(?:password|passcode|pin|pin code|code|number|no|id|username|user name|email|account|account number|login|otp|combination|size|blood group|birthday|address|plate|plate number|license number|policy number|locker|wifi|wi-fi)) (?:is|are|=) (.+)$")
     /** A task said on its own ("call mom", "buy milk"): becomes a reminder and Kataa asks when. */
     private val TASK_START = Regex("^(?:please )?(?:call|phone|ring|text|message|email|mail|buy|get(?! me\\b)|pick up|collect|pay|book|order|send|submit|return|renew|recharge|top up|bring|take|fix|clean|wash|charge|meet|visit|cancel|check|print|post|transfer|withdraw|deposit|apply for|finish|complete|write|reply to|wish|congratulate)\\b")
+    private val TIME_TASK_EXTRA = Regex("^(?:turn off|turn on|switch off|switch on|lock|unlock|feed|water|leave|join|start|stop|study|go|walk|exercise|practice|take|do|pray|sleep|wake|attend|drink|eat|brush|shut|close|open|water)\\b")
     private val NOT_A_TASK = Regex("\\b(?:is|are|was|were|am)\\b")
 
     private val HOME_WORDS = setOf("home", "house", "office", "work", "hostel", "room", "my room")
@@ -145,7 +150,7 @@ object IntentParser {
         val questionMark = Text.isQuestionMarked(raw)
 
         if (UNDO.matches(text)) return Understanding.Undo
-        CORRECT.find(text)?.let { m ->
+        CORRECT.find(text)?.takeUnless { text.startsWith("that is ") && !THAT_IS_WRONG_IT_IS.containsMatchIn(text) }?.let { m ->
             val rest = m.groupValues[1].trim()
             if (rest.split(' ').size >= 2 || rest.startsWith("in ") || rest.startsWith("on ")) return Understanding.Correct(rest)
         }
@@ -189,7 +194,15 @@ object IntentParser {
             time != null && time.parts.ifEmpty { listOf(time.range) }.any { r -> m.range.first <= r.last && r.first <= m.range.last }
         }
         val obligation = OBLIGATION.containsMatchIn(text)
-        val task = TASK_START.containsMatchIn(text) && !NOT_A_TASK.containsMatchIn(text) && !questionMark
+        // "tomorrow at 7 pm call the dentist", "five pm call the plumber": a time first, then what to do.
+        val timeThenTask = time != null && !questionMark && !QUESTION_START.containsMatchIn(text) && run {
+            val ranges = time.parts.ifEmpty { listOf(time.range) }
+            val rest = StringBuilder(text)
+            ranges.sortedByDescending { it.first }.forEach { r -> if (r.first >= 0 && r.last < rest.length) rest.delete(r.first, r.last + 1) }
+            val tail = rest.toString().trim().replace(Regex("^(?:(?:at|on|and|then|please|,)\\s*)+"), "").trim()
+            (TASK_START.containsMatchIn(tail) || TIME_TASK_EXTRA.containsMatchIn(tail)) && !NOT_A_TASK.containsMatchIn(tail)
+        }
+        val task = (TASK_START.containsMatchIn(text) && (!NOT_A_TASK.containsMatchIn(text) || (moment != null && WHEN_I_AM.containsMatchIn(text))) && !questionMark) || timeThenTask
         if (remindCue || (obligation && (time != null || moment != null)) || task) {
             return Understanding.Remind(reminderBody(text, raw, time, moment), time, moment, PERSISTENT.containsMatchIn(text))
         }
@@ -379,7 +392,7 @@ object IntentParser {
 
     private val REMINDER_LEAD = Regex(
         "^(?:(?:hey |ok |okay )?(?:kataa|kai)\\s*)?(?:please |can you |could you |would you )*" +
-            "(?:keep reminding me|remind me|remind|nag me|alert me|notify me|ping me|nudge me|remember|do not forget|do not let me forget|make sure i|make sure|note)?" +
+            "(?:keep reminding me|remind me|reminder|remind|nag me|alert me|notify me|ping me|nudge me|remember|do not forget|do not let me forget|make sure i|make sure|note)?" +
             "(?: to| that| about)?\\s*(?:i |we )?(?:have to|need to|must|should|got to|gotta|ought to|will)?\\s*(?:to )?",
     )
     private val REMINDER_TAIL = Regex("\\s+(?:please|for me|okay|ok|thanks|thank you|until i do it|it is important|important)$")

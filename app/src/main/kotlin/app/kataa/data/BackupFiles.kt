@@ -14,6 +14,11 @@ object BackupFiles {
     fun export(context: Context, core: KataaCore, to: Uri, passphrase: CharArray) {
         val bytes = EncryptedBackup.seal(core.backup.exportJson(), passphrase)
         context.contentResolver.openOutputStream(to, "wt")!!.use { it.write(bytes) }
+        // Read it back and open it with the same passphrase: a backup that cannot be opened is worse than none.
+        val back = context.contentResolver.openInputStream(to)!!.use { it.readBytes() }
+        check(back.contentEquals(bytes)) { "The file was not saved completely. Try another location." }
+        EncryptedBackup.open(back, passphrase)
+        context.getSharedPreferences("kataa_notices", Context.MODE_PRIVATE).edit().putLong("last_backup", System.currentTimeMillis()).apply()
     }
 
     fun import(context: Context, core: KataaCore, from: Uri, passphrase: CharArray): ImportReport {

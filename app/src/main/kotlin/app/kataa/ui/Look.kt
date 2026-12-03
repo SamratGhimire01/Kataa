@@ -59,6 +59,37 @@ enum class Look(
         fun save(context: Context, look: Look) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("look", look.id).apply()
 
+        /** Google's online voice recognizer when there is internet. On by default for accuracy and speed; the Settings row says plainly that Google hears the audio. */
+        fun onlineVoice(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("online_voice", true)
+        fun setOnlineVoice(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("online_voice", on).apply()
+        }
+        /** Ring like an alarm for every time reminder, not only alarms and nags. */
+        fun ringAll(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_all", true)
+        fun setRingAll(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_all", on).apply()
+        }
+        fun filterRude(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("filter_rude", true)
+        fun setFilterRude(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("filter_rude", on).apply() }
+        fun askWhich(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ask_which", true)
+        fun setAskWhich(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ask_which", on).apply() }
+        fun askUnsure(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ask_unsure", true)
+        fun setAskUnsure(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ask_unsure", on).apply() }
+        /** Alarm sound plays even when the phone's switch is on vibrate. */
+        fun ringInVibrate(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_in_vibrate", true)
+        fun setRingInVibrate(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_in_vibrate", on).apply()
+        }
+        /** Alarm sound plays even when the phone's switch is on silent. */
+        fun ringInSilent(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_in_silent", true)
+        fun setRingInSilent(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_in_silent", on).apply()
+        }
+        /** Ask for the phone's own screen lock when Kataa opens. */
+        fun appLock(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("app_lock", false)
+        fun setAppLock(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("app_lock", on).apply()
+        }
         fun speakReplies(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("speak", true)
         fun setSpeakReplies(context: Context, on: Boolean) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("speak", on).apply()
@@ -69,7 +100,7 @@ enum class Look(
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("mic", mode).apply()
 
         /** Smart mode: the on-device AI helps with long or unclear sentences and picks answers. On by default. */
-        fun smartMode(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("smart", true)
+        fun smartMode(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("smart", false)
         fun setSmartMode(context: Context, on: Boolean) =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("smart", on).apply()
     }

@@ -89,6 +89,11 @@ class PlaceRepository(private val db: SqlDriver, private val clock: TimeSource) 
     /** How many map places are loaded (0 before the pack is imported). */
     fun packSize(): Long = db.queryOne("SELECT count(*) FROM places WHERE origin = 'POI_PACK'") { it.long(0) } ?: 0
 
+    /** The person's own place names plus one name per shop chain, for repairing what the recognizer heard. */
+    fun vocabulary(): List<String> = db.query(
+        "SELECT label FROM places WHERE origin <> 'POI_PACK' UNION SELECT min(label) FROM places WHERE origin = 'POI_PACK' AND brand IS NOT NULL GROUP BY brand LIMIT 3000",
+    ) { it.string(0) }
+
     fun get(id: Long): Place? = db.queryOne("SELECT $COLS FROM places WHERE id = ?", id, map = ::mapPlace)
 
     fun findByLabel(label: String): List<Place> =

@@ -192,7 +192,7 @@ class CaptureActivity : ComponentActivity() {
 
     private fun needsMainScreen(r: Reply): Boolean = when (r) {
         Reply.ListeningForIdea, is Reply.ListeningForList, Reply.ListeningForJournal, is Reply.PickTime, is Reply.ConfirmSecret,
-        is Reply.NeedsPlace -> true
+        is Reply.NeedsPlace, is Reply.ConfirmHeard, is Reply.WhichOne -> true
         is Reply.NotFound -> r.askFor != null
         is Reply.Several -> r.replies.any(::needsMainScreen)
         else -> false
@@ -201,7 +201,7 @@ class CaptureActivity : ComponentActivity() {
     private fun locked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     /** Anything that reads back what the owner saved: answers, the journal, the plan, lists, the timeline. */
-    private fun revealsMemories(r: Reply): Boolean = r is Reply.Answer || r is Reply.DidIAnswer || r is Reply.CategoryList ||
+    private fun revealsMemories(r: Reply): Boolean = r is Reply.Answer || r is Reply.WhichOne || r is Reply.DidIAnswer || r is Reply.CategoryList ||
         r is Reply.Undone || r is Reply.Corrected || (r is Reply.PlaceSaved && r.errandsHere.isNotEmpty()) ||
         r is Reply.JournalShown || r is Reply.Agenda || r is Reply.TaskListReply || r == Reply.Timeline ||
         r is Reply.AlreadySaved || r is Reply.Replaced || (r is Reply.Several && r.replies.any(::revealsMemories))

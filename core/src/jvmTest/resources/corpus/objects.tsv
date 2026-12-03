@@ -1,0 +1,207 @@
+# save sentence <TAB> ask sentence <TAB> words the short answer must contain
+my keys are in the blue drawer	where are my keys	blue drawer
+i put my passport in the top drawer	where is my passport	top drawer
+my wallet is on the study table	where is my wallet	study table
+i left my umbrella at the office	where is my umbrella	office
+the spare key is with the neighbour	where is the spare key	neighbour
+i kept the charger in the bag	where is my charger	bag
+my glasses are on the bedside table	where are my glasses	bedside table
+i put my earphones in the car	where are my earphones	car
+the remote is under the sofa	where is the remote	sofa
+my laptop bag is in the cupboard	where is my laptop bag	cupboard
+i hid the gift in the wardrobe	where is the gift	wardrobe
+my id card is in the black wallet	where is my id card	black wallet
+i placed the documents in the red folder	where are the documents	red folder
+the scissors are in the kitchen drawer	where are the scissors	kitchen drawer
+my bike key is on the hook near the door	where is my bike key	hook
+i left my phone charger in the office	where is my phone charger	office
+my passport is in the top drawer	where did i put my passport	top drawer
+the car papers are in the glove box	where are the car papers	glove box
+i kept the medicine in the fridge	where is my medicine	fridge
+my notebook is on the shelf	where is my notebook	shelf
+put my keys in the blue keyboard	where are my keys	blue keyboard
+keys are on the dining table	where are my keys	dining table
+i left the umbrella in the taxi	where is the umbrella	taxi
+my tiffin box is in the school bag	where is my tiffin box	school bag
+the extra blanket is in the top shelf	where is the extra blanket	top shelf
+# --- generated ---
+i left my keys in the bedside table	where are my keys	bedside table
+i left my passport in the red folder	where is my passport	red folder
+my wallet is in the sofa	where did i put my wallet	sofa
+i kept my umbrella in the hall table	where did i put my umbrella	hall table
+i kept my charger in the office	where is my charger	office
+i kept my glasses in the wardrobe	where is my glasses	wardrobe
+my remote is in the kitchen cabinet	where is my remote	kitchen cabinet
+i put my laptop bag in the wardrobe	where is my laptop bag	wardrobe
+my scissors is in the car	where is my scissors	car
+i put my notebook in the blue drawer	where is my notebook	blue drawer
+i left my earphones in the top shelf	where are my earphones	top shelf
+my power bank is in the blue drawer	where is my power bank	blue drawer
+i kept my id card in the red folder	where is my id card	red folder
+i left my bike key in the cupboard	where did i put my bike key	cupboard
+i left my tiffin box in the red folder	where did i put my tiffin box	red folder
+my medicine is in the top shelf	where did i put my medicine	top shelf
+i kept my camera in the wardrobe	where did i put my camera	wardrobe
+my headphones is in the black bag	where is my headphones	black bag
+i left my watch in the top shelf	where is my watch	top shelf
+i kept my spare key in the black bag	where is my spare key	black bag
+my keys is in the study table	where is my keys	study table
+i left my passport in the bedside table	where is my passport	bedside table
+my wallet is in the sofa	where is my wallet	sofa
+my umbrella is in the black bag	where is my umbrella	black bag
+i left my charger in the garage	where is my charger	garage
+i put my glasses in the car	where did i put my glasses	car
+i put my remote in the fridge	where is my remote	fridge
+i left my laptop bag in the bedside table	where is my laptop bag	bedside table
+i put my scissors in the kitchen cabinet	where is my scissors	kitchen cabinet
+i kept my notebook in the garage	where is my notebook	garage
+i put my earphones in the fridge	where is my earphones	fridge
+i kept my power bank in the bedside table	where did i put my power bank	bedside table
+my id card is in the sofa	where is my id card	sofa
+i left my bike key in the fridge	where did i put my bike key	fridge
+i put my tiffin box in the black bag	where is my tiffin box	black bag
+i left my medicine in the red folder	where did i put my medicine	red folder
+i left my camera in the fridge	where did i put my camera	fridge
+i put my headphones in the top shelf	where is my headphones	top shelf
+i kept my watch in the kitchen cabinet	where is my watch	kitchen cabinet
+i put my spare key in the car	where did i put my spare key	car
+my keys is in the red folder	where did i put my keys	red folder
+i left my passport in the hall table	where is my passport	hall table
+my wallet is in the top shelf	where did i put my wallet	top shelf
+i put my umbrella in the fridge	where did i put my umbrella	fridge
+i put my charger in the hall table	where did i put my charger	hall table
+i left my glasses in the fridge	where is my glasses	fridge
+i kept my remote in the fridge	where did i put my remote	fridge
+my laptop bag is in the office	where is my laptop bag	office
+i put my scissors in the study table	where is my scissors	study table
+i kept my earphones in the hall table	where are my earphones	hall table
+i kept my power bank in the study table	where is my power bank	study table
+i left my id card in the hall table	where is my id card	hall table
+i put my bike key in the bedside table	where is my bike key	bedside table
+my tiffin box is in the blue drawer	where is my tiffin box	blue drawer
+i put my medicine in the sofa	where did i put my medicine	sofa
+i put my camera in the garage	where is my camera	garage
+i left my headphones in the blue drawer	where is my headphones	blue drawer
+i put my watch in the black bag	where is my watch	black bag
+i left my spare key in the car	where is my spare key	car
+i put my keys in the office	where is my keys	office
+i left my passport in the hall table	where did i put my passport	hall table
+i kept my wallet in the cupboard	where is my wallet	cupboard
+i put my umbrella in the study table	where is my umbrella	study table
+my charger is in the bedside table	where did i put my charger	bedside table
+i put my glasses in the fridge	where are my glasses	fridge
+i put my remote in the blue drawer	where is my remote	blue drawer
+i kept my laptop bag in the study table	where is my laptop bag	study table
+my scissors is in the sofa	where are my scissors	sofa
+i left my notebook in the blue drawer	where is my notebook	blue drawer
+i kept my earphones in the bedside table	where is my earphones	bedside table
+my power bank is in the hall table	where is my power bank	hall table
+i left my id card in the kitchen cabinet	where is my id card	kitchen cabinet
+my bike key is in the fridge	where is my bike key	fridge
+my tiffin box is in the wardrobe	where is my tiffin box	wardrobe
+i left my medicine in the wardrobe	where is my medicine	wardrobe
+i put my camera in the bedside table	where is my camera	bedside table
+i kept my headphones in the black bag	where are my headphones	black bag
+i kept my watch in the bedside table	where is my watch	bedside table
+i left my spare key in the kitchen cabinet	where is my spare key	kitchen cabinet
+i put my keys in the hall table	where did i put my keys	hall table
+i kept my passport in the study table	where is my passport	study table
+i kept my wallet in the office	where did i put my wallet	office
+i put my umbrella in the top shelf	where did i put my umbrella	top shelf
+i put my charger in the top shelf	where is my charger	top shelf
+my glasses is in the black bag	where is my glasses	black bag
+i left my remote in the sofa	where is my remote	sofa
+i put my laptop bag in the black bag	where did i put my laptop bag	black bag
+my scissors is in the kitchen cabinet	where did i put my scissors	kitchen cabinet
+i kept my notebook in the hall table	where is my notebook	hall table
+i put my earphones in the cupboard	where is my earphones	cupboard
+i kept my power bank in the sofa	where is my power bank	sofa
+i left my id card in the office	where did i put my id card	office
+i left my bike key in the kitchen cabinet	where did i put my bike key	kitchen cabinet
+i left my tiffin box in the top shelf	where is my tiffin box	top shelf
+i kept my medicine in the car	where did i put my medicine	car
+my camera is in the sofa	where did i put my camera	sofa
+i left my headphones in the car	where are my headphones	car
+my watch is in the top shelf	where is my watch	top shelf
+my spare key is in the hall table	where is my spare key	hall table
+i left my keys in the black bag	where is my keys	black bag
+i put my passport in the hall table	where did i put my passport	hall table
+i put my wallet in the fridge	where did i put my wallet	fridge
+i left my umbrella in the garage	where did i put my umbrella	garage
+i kept my charger in the study table	where is my charger	study table
+my glasses is in the car	where did i put my glasses	car
+i put my remote in the blue drawer	where did i put my remote	blue drawer
+my laptop bag is in the hall table	where did i put my laptop bag	hall table
+my scissors is in the blue drawer	where did i put my scissors	blue drawer
+i put my notebook in the top shelf	where is my notebook	top shelf
+my earphones is in the black bag	where did i put my earphones	black bag
+i left my power bank in the blue drawer	where is my power bank	blue drawer
+i left my id card in the office	where is my id card	office
+my bike key is in the study table	where is my bike key	study table
+i put my tiffin box in the sofa	where is my tiffin box	sofa
+i left my medicine in the study table	where is my medicine	study table
+i put my camera in the study table	where did i put my camera	study table
+i left my headphones in the cupboard	where are my headphones	cupboard
+i put my watch in the fridge	where did i put my watch	fridge
+i put my spare key in the wardrobe	where did i put my spare key	wardrobe
+my keys is in the car	where did i put my keys	car
+my passport is in the blue drawer	where is my passport	blue drawer
+i put my wallet in the sofa	where is my wallet	sofa
+i put my umbrella in the wardrobe	where did i put my umbrella	wardrobe
+i kept my charger in the top shelf	where is my charger	top shelf
+i kept my glasses in the wardrobe	where are my glasses	wardrobe
+i put my remote in the black bag	where is my remote	black bag
+i put my laptop bag in the car	where is my laptop bag	car
+i put my scissors in the sofa	where did i put my scissors	sofa
+my notebook is in the car	where is my notebook	car
+my earphones is in the blue drawer	where are my earphones	blue drawer
+i left my power bank in the sofa	where did i put my power bank	sofa
+my id card is in the study table	where is my id card	study table
+i kept my bike key in the cupboard	where is my bike key	cupboard
+i left my tiffin box in the cupboard	where is my tiffin box	cupboard
+i left my medicine in the kitchen cabinet	where is my medicine	kitchen cabinet
+i put my camera in the wardrobe	where is my camera	wardrobe
+i kept my headphones in the black bag	where is my headphones	black bag
+i left my watch in the black bag	where did i put my watch	black bag
+i left my spare key in the bedside table	where is my spare key	bedside table
+i left my keys in the blue drawer	where is my keys	blue drawer
+i put my passport in the car	where is my passport	car
+i kept my wallet in the car	where is my wallet	car
+i left my umbrella in the wardrobe	where is my umbrella	wardrobe
+i put my charger in the cupboard	where is my charger	cupboard
+my glasses is in the bedside table	where is my glasses	bedside table
+my remote is in the black bag	where is my remote	black bag
+my laptop bag is in the office	where did i put my laptop bag	office
+i left my scissors in the blue drawer	where did i put my scissors	blue drawer
+i put my notebook in the cupboard	where is my notebook	cupboard
+i put my earphones in the red folder	where are my earphones	red folder
+i kept my power bank in the hall table	where did i put my power bank	hall table
+i kept my id card in the sofa	where is my id card	sofa
+i put my bike key in the black bag	where is my bike key	black bag
+i kept my tiffin box in the garage	where is my tiffin box	garage
+i put my medicine in the sofa	where is my medicine	sofa
+my camera is in the fridge	where is my camera	fridge
+i put my headphones in the red folder	where is my headphones	red folder
+my watch is in the blue drawer	where is my watch	blue drawer
+i left my spare key in the cupboard	where is my spare key	cupboard
+i kept my keys in the office	where are my keys	office
+i put my wallet in the bedside table	where did i put my wallet	bedside table
+my umbrella is in the black bag	where did i put my umbrella	black bag
+my charger is in the fridge	where is my charger	fridge
+my glasses is in the hall table	where are my glasses	hall table
+my remote is in the bedside table	where is my remote	bedside table
+i kept my laptop bag in the sofa	where did i put my laptop bag	sofa
+my scissors is in the fridge	where did i put my scissors	fridge
+i put my notebook in the kitchen cabinet	where is my notebook	kitchen cabinet
+i kept my earphones in the sofa	where did i put my earphones	sofa
+i kept my power bank in the garage	where is my power bank	garage
+i left my id card in the wardrobe	where is my id card	wardrobe
+i put my bike key in the red folder	where is my bike key	red folder
+i put my tiffin box in the red folder	where did i put my tiffin box	red folder
+i left my medicine in the black bag	where is my medicine	black bag
+i put my camera in the red folder	where is my camera	red folder
+my headphones is in the wardrobe	where did i put my headphones	wardrobe
+my watch is in the black bag	where is my watch	black bag
+i kept my spare key in the kitchen cabinet	where did i put my spare key	kitchen cabinet
+i left my keys in the sofa	where did i put my keys	sofa
+i kept my passport in the wardrobe	where is my passport	wardrobe

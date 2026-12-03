@@ -55,7 +55,8 @@ class KataaApplication : Application() {
             context = {
                 val now = System.currentTimeMillis()
                 val loc = Triggers.recentLocation(this)?.let { GeoPoint(it.latitude, it.longitude, it.accuracy.toDouble()) }
-                AssistantContext(now, TimeZone.currentSystemDefault(), location = loc, privateUnlocked = now < privateUnlockedUntil)
+                AssistantContext(now, TimeZone.currentSystemDefault(), location = loc, privateUnlocked = now < privateUnlockedUntil,
+                    filterRude = app.kataa.ui.Look.filterRude(this), askWhich = app.kataa.ui.Look.askWhich(this), askUnsure = app.kataa.ui.Look.askUnsure(this))
             },
             freshLocation = { Triggers.currentLocation(this)?.let { GeoPoint(it.latitude, it.longitude, it.accuracy.toDouble()) } },
             runOnCore = { block ->
@@ -79,6 +80,7 @@ class KataaApplication : Application() {
         cores = CoreProvider(this)
         // Warm up (open database, load model) in the background so the first question is instant.
         cores.worker.execute {
+            runCatching { cores.core.embedder.embed("warm up the model") } // the first real question must not pay for loading it
             runCatching { cores.core.processPending() }
             // The offline map of Nepal's shops (OpenStreetMap): loaded once per app version, a few seconds.
             runCatching {

@@ -169,7 +169,7 @@ object ListParser {
         }
         Regex("\\b(?:for|on|of) (.+?)(?:'s)?(?: list| to do list)?$").find(text)?.let { m -> qualifierKey(m.groupValues[1], today, nowMs, tz, "list", namedOk = false)?.let { return it } }
         // "what's left on my shopping list": a list the user named.
-        Regex("\\b(?:on|in|from|of) (?:my |the |our )?([a-z]+(?: [a-z]+)?) (?:list|to-?do list|to do list)\\b").find(text)?.let { m ->
+        Regex("\\b(?:on|in|from|of) (?:my |the |our )?(?!(?:my|the|our|to|do)\\b)([a-z]+(?: [a-z]+)?) (?:list|to-?do list|to do list)\\b").find(text)?.let { m ->
             qualifierKey(m.groupValues[1], today, nowMs, tz, "list")?.let { return it }
         }
         if (Regex("\\bgoals?\\b").containsMatchIn(text)) return defaultKey("goals", today)

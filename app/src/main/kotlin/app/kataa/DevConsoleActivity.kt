@@ -62,7 +62,7 @@ class DevConsoleActivity : Activity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            addView(talk); addView(perms); addView(car); addView(backup); addView(input); addView(status)
+            addView(backup); addView(input); addView(status)
             addView(ScrollView(context).apply { addView(log) }, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         scope.launch { session.state.collect(::render) }

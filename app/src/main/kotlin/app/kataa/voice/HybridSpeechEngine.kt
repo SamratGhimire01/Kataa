@@ -9,7 +9,8 @@ import app.kataa.core.session.SpeechError
 /**
  * With internet: Google's online recognizer (fast, shows words live, very accurate). Without internet, or
  * whenever it can't listen: Kataa's own offline recognizer, instantly, with no popup and nothing to download.
- * Kataa itself never sends anything: the online recognizer is the phone's Google app.
+ * Kataa itself never sends anything, but the online recognizer is the phone's Google app, which does send the
+ * audio to Google. That is why it is a switch in Settings ("Online voice") that the person can turn off.
  */
 class HybridSpeechEngine(context: Context, private val offline: WhisperSpeechEngine) : SpeechEngine {
     private val ctx = context.applicationContext
@@ -18,7 +19,7 @@ class HybridSpeechEngine(context: Context, private val offline: WhisperSpeechEng
 
     override fun start(listener: SpeechEngine.Listener) {
         offline.warmUp()
-        if (!hasInternet()) { current = offline; offline.start(listener); return }
+        if (!app.kataa.ui.Look.onlineVoice(ctx) || !hasInternet()) { current = offline; offline.start(listener); return }
         current = online
         online.start(object : SpeechEngine.Listener by listener {
             override fun onError(error: SpeechError) {

@@ -1,0 +1,107 @@
+# sentence <TAB> expected kind (Remind|Save|Ask|Undo|Agenda|SavePlace|Correct) <TAB> weight (how often a person says it)
+remind me to call mom at 6 pm	Remind	10
+remind me to do eco homework at 5 pm	Remind	8
+remind me tomorrow at 7 to submit the form	Remind	8
+remind me in 20 minutes to check the rice	Remind	8
+remind me in an hour to take the clothes in	Remind	6
+remind me every monday at 8 am to take the bins out	Remind	5
+remind me at 9 pm to take my medicine	Remind	8
+wake me up at 6 am	Remind	9
+set an alarm for 7 am	Remind	9
+set an alarm for 5:30 in the morning	Remind	6
+remind me on friday to pay the rent	Remind	6
+remind me next week to renew my license	Remind	4
+remind me to buy milk when I am at big mart	Remind	6
+remind me at home to take the parcel	Remind	3
+tomorrow at 7 pm call the dentist	Remind	5
+call mom at 8 pm	Remind	5
+don't let me forget to feed the cat at 7 pm	Remind	3
+my keys are in the blue drawer	Save	10
+i put my passport in the top drawer	Save	8
+my wallet is on the study table	Save	8
+i left my umbrella at the office	Save	5
+i parked the car near the temple	Save	5
+the spare key is with the neighbour	Save	4
+the wifi password is hunter2	Save	4
+my netflix password is abc123	Save	4
+i took my medicine	Save	4
+where are my keys	Ask	10
+where is my passport	Ask	8
+where did i put my wallet	Ask	8
+where is my car	Ask	6
+what is my wifi password	Ask	4
+did i take my medicine	Ask	4
+when is the dentist appointment	Ask	3
+what did i say about the electricity bill	Ask	3
+where is the spare key	Ask	3
+what do i have today	Agenda	6
+what are my reminders	Agenda	5
+what do i have tomorrow	Agenda	4
+undo that	Undo	3
+that is wrong it is in the red drawer	Correct	2
+do i have class tomorrow	Ask	3
+do i have a meeting at 5 pm	Ask	2
+can you remind me to call the bank at 4 pm	Remind	6
+please remind me to take my tablet at 8 pm	Remind	6
+reminder to pay the rent on the 1st	Remind	4
+remember to buy bread tomorrow at 8 am	Remind	5
+don't forget to lock the door at 10 pm	Remind	5
+i need to submit the form by friday	Remind	5
+i have to call the school tomorrow at 9 am	Remind	5
+ping me at 6 pm to leave for the gym	Remind	3
+alert me in 10 minutes to stir the soup	Remind	4
+nag me to take the bins out every tuesday at 7 pm	Remind	2
+remind me to renew the insurance next month	Remind	3
+remind me at 7 am every day to take vitamins	Remind	4
+remind me when i get home to switch off the heater	Remind	4
+remind me to call the plumber when i reach the office	Remind	3
+wake me up at 5 am	Remind	8
+set an alarm for 6:30 am	Remind	8
+alarm at 7 tomorrow	Remind	5
+remind me tonight to charge my phone	Remind	5
+remind me this evening to buy milk	Remind	5
+remind me in two hours to call mom	Remind	5
+remind me about the exam on monday	Remind	4
+remind me to call didi	Remind	5
+buy milk when i am at big mart	Remind	5
+my passport is in the grey bag	Save	6
+the car key is in the hook near the door	Save	5
+i put the charger in the drawer	Save	6
+my glasses are on the table	Save	6
+i left my bag at the office	Save	5
+the tv remote is under the cushion	Save	4
+my bike is parked behind the gate	Save	4
+i kept the cash in the steel cupboard	Save	4
+the electricity bill was 2340 rupees	Save	3
+mom's birthday is on the 12th of march	Save	3
+my blood group is b positive	Save	3
+my locker number is 214	Save	3
+the dentist is dr shrestha	Save	2
+my laptop serial number is x1y2z3	Save	2
+my instagram password is abc123	Save	4
+gmail password is hunter22	Save	3
+where is my bike key	Ask	6
+where did i keep the cash	Ask	6
+where is my glasses	Ask	4
+where did i park	Ask	6
+where did i park the bike	Ask	4
+what is my locker number	Ask	3
+what is my blood group	Ask	3
+when is mom's birthday	Ask	3
+what was the electricity bill	Ask	3
+did i lock the door	Ask	4
+did i switch off the geyser	Ask	3
+have i paid the rent	Ask	3
+what is my instagram password	Ask	4
+where are my documents	Ask	5
+do i have a reminder today	Agenda	3
+what's on tomorrow	Agenda	3
+what are my reminders for today	Agenda	4
+show my reminders	Agenda	4
+undo	Undo	3
+scratch that	Undo	2
+reminder to self: buy milk	Remind	2
+reminders about the bill are in the folder	Save	1
+that is not right at all	Save	1
+call mom, she is at home	Save	1
+send the file, it is at home	Save	1

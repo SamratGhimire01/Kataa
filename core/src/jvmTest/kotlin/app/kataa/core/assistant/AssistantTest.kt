@@ -24,7 +24,7 @@ class AssistantTest {
 
     /** Says [s]; a spoken password is shown back for a yes, which these tests always give. */
     private fun say(s: String, at: GeoPoint? = null, unlocked: Boolean = false): Reply {
-        val ctx = AssistantContext(clock.now, tz, at, unlocked)
+        val ctx = AssistantContext(clock.now, tz, at, unlocked, askUnsure = false)
         val r = core.assistant.handle(s, ctx)
         return when (r) {
             is Reply.ConfirmSecret -> core.assistant.followUp(r, "yes", ctx)
