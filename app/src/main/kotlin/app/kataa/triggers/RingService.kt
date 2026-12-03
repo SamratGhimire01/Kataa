@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import app.kataa.ui.Look
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -102,6 +103,7 @@ class RingService : Service() {
     private fun silence() {
         runCatching { player?.stop() }; runCatching { player?.release() }; player = null
         runCatching { vibrator().cancel() }
+        if (previousVolume >= 0) { runCatching { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, previousVolume, 0) }; previousVolume = -1 }
     }
 
     private fun vibrator(): Vibrator =
@@ -109,11 +111,14 @@ class RingService : Service() {
 
     private fun startSound() {
         if (player != null) return
-        // The phone's switch decides: normal = sound and vibration, vibrate = vibration only, silent = silence
-        // (the full-screen card and the notification still show).
-        val mode = getSystemService(AudioManager::class.java).ringerMode
-        if (mode == AudioManager.RINGER_MODE_SILENT) return
-        if (mode == AudioManager.RINGER_MODE_VIBRATE) { vibrate(); return }
+        // The user's two switches decide what silent and vibrate mean (both on by default): the alarm stream is
+        // separate from the ringer, so a reminder can still ring when the phone is on vibrate or silent.
+        val am = getSystemService(AudioManager::class.java)
+        when (am.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> if (!Look.ringInSilent(this)) return
+            AudioManager.RINGER_MODE_VIBRATE -> if (!Look.ringInVibrate(this)) { vibrate(); return }
+        }
+        raiseAlarmVolume(am)
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -126,6 +131,17 @@ class RingService : Service() {
             }
         }.getOrNull()
         vibrate()
+    }
+
+    private var previousVolume = -1
+
+    /** A muted alarm stream would make "ring on silent" a lie, so lift it to a clear level and put it back afterwards. */
+    private fun raiseAlarmVolume(am: AudioManager) {
+        runCatching {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            val now = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            if (now < max * 0.6) { previousVolume = now; am.setStreamVolume(AudioManager.STREAM_ALARM, (max * 0.7).toInt().coerceAtLeast(1), 0) }
+        }
     }
 
     private fun vibrate() {

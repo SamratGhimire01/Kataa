@@ -1312,20 +1312,28 @@ class MainActivity : ComponentActivity() {
             Reliability.problems(this).firstOrNull()?.let { runCatching { startActivity(it.fix) } }
         })
         list.addView(checkText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
-        list.addView(settingsRow("Test the alarm now", "Rings right now the way a reminder will: sound, vibration and a full-screen card. Follows your silent / vibrate switch.") {
+        list.addView(settingsRow("Test the alarm now", "Rings right now the way a reminder will: sound, vibration and a full-screen card. Follows your two ring switches below.") {
             runCatching { RingService.start(this, "Test alarm", "This is how your reminders will ring.", LongArray(0)) }
         })
-        list.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(ui.text(16f, 600).apply { text = "Ring for every reminder" }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(Switch(this@MainActivity).apply {
-                isChecked = Look.ringAll(this@MainActivity)
-                thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
-                setOnCheckedChangeListener { _, on -> Look.setRingAll(this@MainActivity, on) }
-            })
-        }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
-        list.addView(ui.text(13.5f, 500, look.dim).apply { text = "Alarms and \"keep reminding me\" reminders always ring like an alarm clock, even on silent. Turn this on to ring for every timed reminder." },
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        fun switchRow(title: String, note: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(ui.text(16f, 600).apply { text = title }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Switch(this@MainActivity).apply {
+                    isChecked = get()
+                    thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                    setOnCheckedChangeListener { _, on -> set(on) }
+                })
+            }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+            list.addView(ui.text(13.5f, 500, look.dim).apply { text = note },
+                LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        }
+        switchRow("Ring for every reminder", "Alarms and \"keep reminding me\" reminders always ring like an alarm clock. Turn this on to ring for every timed reminder.",
+            { Look.ringAll(this) }) { Look.setRingAll(this, it) }
+        switchRow("Ring when the phone is on vibrate", "The alarm sound still plays even with the phone's switch on vibrate.",
+            { Look.ringInVibrate(this) }) { Look.setRingInVibrate(this, it) }
+        switchRow("Ring when the phone is silent", "The alarm sound still plays even with the phone's switch on silent. Off means silent stays silent.",
+            { Look.ringInSilent(this) }) { Look.setRingInSilent(this, it) }
         list.addView(settingsRow("Allow reminders", "Notifications, exact alarms, and location for store reminders") { askReminderPermissions(next = false) })
         sectionTitle("Backup")
         val lastBackup = getSharedPreferences("kataa_notices", MODE_PRIVATE).getLong("last_backup", 0)

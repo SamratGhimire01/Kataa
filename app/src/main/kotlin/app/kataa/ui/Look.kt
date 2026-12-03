@@ -69,6 +69,16 @@ enum class Look(
         fun setRingAll(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_all", on).apply()
         }
+        /** Alarm sound plays even when the phone's switch is on vibrate. */
+        fun ringInVibrate(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_in_vibrate", true)
+        fun setRingInVibrate(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_in_vibrate", on).apply()
+        }
+        /** Alarm sound plays even when the phone's switch is on silent. */
+        fun ringInSilent(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_in_silent", true)
+        fun setRingInSilent(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_in_silent", on).apply()
+        }
         /** Ask for the phone's own screen lock when Kataa opens. */
         fun appLock(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("app_lock", false)
         fun setAppLock(context: Context, on: Boolean) {
