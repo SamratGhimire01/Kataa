@@ -953,8 +953,8 @@ class MainActivity : ComponentActivity() {
         app.cores.worker.execute {
             val c = runCatching { app.cores.core }.getOrElse { e -> runOnUiThread { loadFailed(e) }; return@execute }
             val cats = if (!Features.extras) emptyList() else runCatching { c.categories.list().filter { it.memoryCount > 0 }.sortedByDescending { it.memoryCount } }.getOrDefault(emptyList())
-            val journalIds = runCatching { c.memories.recent(30).filter { c.journal.isJournal(it.id) }.map { it.id }.toSet() }.getOrDefault(emptySet())
-            val mem = runCatching { c.memories.recent(30).filter { it.id !in journalIds } }.getOrDefault(emptyList())
+            val journalIds = runCatching { c.memories.recent(200).filter { c.journal.isJournal(it.id) }.map { it.id }.toSet() }.getOrDefault(emptySet())
+            val mem = runCatching { c.memories.recent(200).filter { it.id !in journalIds } }.getOrDefault(emptyList())
             val priv = runCatching { c.memories.privateIds(mem.map { it.id }) }.getOrDefault(emptySet())
             val total = runCatching { c.memories.countLive() }.getOrDefault(0L)
             runOnUiThread {
@@ -968,9 +968,58 @@ class MainActivity : ComponentActivity() {
                 }
                 var n = 0
                 cats.chunked(3).forEach { row -> shelves.addView(shelf(row, n)); n += row.size }
-                addMemoryRows(recent, mem, if (app.privateUnlocked) emptySet() else priv)
+                val lockedIds = if (app.privateUnlocked) emptySet() else priv
+                val showAll = { recent.removeAllViews(); addMemoryRows(recent, mem, lockedIds) }
+                if (cats.isEmpty()) shelves.addView(folderTiles(mem) { title, items ->
+                    recent.removeAllViews()
+                    recent.addView(ui.text(15f, 800, look.accent).apply {
+                        text = "‹ All  ·  $title"; setPadding(0, ui.dpi(22f), 0, ui.dpi(6f)); setOnClickListener { showAll() }
+                    })
+                    items.forEachIndexed { i, m -> recent.addView(memoryRow(m, i, m.id in lockedIds)) }
+                    if (items.isEmpty()) recent.addView(ui.text(15f, 500, look.dim).apply { text = "Nothing here yet."; setPadding(0, ui.dpi(12f), 0, 0) })
+                })
+                showAll()
             }
         }
+    }
+
+    /** Four colour folders at the top of Memories: Things, Reminders, Private, Notes. Tap one to filter the list below. */
+    private fun folderTiles(mem: List<Memory>, onOpen: (String, List<Memory>) -> Unit): View {
+        val things = mem.filter { it.kind == MemoryKind.OBJECT_LOCATION && !Secrets.looksSecret(it) }
+        val reminders = mem.filter { it.kind == MemoryKind.REMINDER }
+        val priv = mem.filter { Secrets.looksSecret(it) }
+        val taken = (things + reminders + priv).map { it.id }.toSet()
+        val notes = mem.filter { it.id !in taken }
+        data class Tile(val name: String, val sub: String, val icon: Int, val color: Int, val items: List<Memory>)
+        val tiles = listOf(
+            Tile("Things", "keys, items", R.drawable.ic_map, look.accent, things),
+            Tile("Reminders", "to do", R.drawable.ic_bell, look.accent2, reminders),
+            Tile("Private", "locked", R.drawable.ic_lock, 0xFFA98BFF.toInt(), priv),
+            Tile("Notes", "everything else", R.drawable.ic_grid, 0xFFFF8FB0.toInt(), notes))
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ui.dpi(20f), 0, 0) }
+        tiles.chunked(2).forEach { pair ->
+            grid.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                pair.forEachIndexed { i, t ->
+                    addView(FrameLayout(this@MainActivity).apply {
+                        background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(NebulaView.withAlpha(t.color, if (look.light) 0.45f else 0.38f), look.glass)).apply {
+                            cornerRadius = ui.dp(26f); setStroke(ui.dpi(1f), look.glassLine) }
+                        addView(ui.icon(t.icon, 22f, Color.WHITE).apply {
+                            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(NebulaView.withAlpha(t.color, 0.85f)) }
+                            setPadding(ui.dpi(11f), ui.dpi(11f), ui.dpi(11f), ui.dpi(11f))
+                        }, FrameLayout.LayoutParams(ui.dpi(44f), ui.dpi(44f), Gravity.TOP or Gravity.START).apply { leftMargin = ui.dpi(16f); topMargin = ui.dpi(16f) })
+                        addView(LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(ui.text(19f, 800).apply { text = t.name })
+                            addView(ui.text(13.5f, 500, look.dim).apply { text = "${t.items.size} · ${t.sub}" })
+                        }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { leftMargin = ui.dpi(16f); bottomMargin = ui.dpi(14f) })
+                        setOnClickListener { onOpen(t.name, t.items) }; ui.pressable(this)
+                    }, LinearLayout.LayoutParams(0, ui.dpi(138f), 1f).apply { if (i == 0) marginEnd = ui.dpi(6f) else marginStart = ui.dpi(6f) })
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(12f) })
+        }
+        return grid
     }
 
     private fun emptyState(title: String, body: String) = LinearLayout(this).apply {
