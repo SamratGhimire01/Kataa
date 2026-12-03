@@ -51,7 +51,7 @@ class AndroidSpeechEngine private constructor(private val context: Context, priv
     private fun attempts(): List<Attempt> {
         val langs = languages()
         val all = buildList {
-            if (realRecognizer(context) != null) langs.forEach { add(Attempt(Way.SERVICE_ONLINE, it)) }
+            if (app.kataa.ui.Look.onlineVoice(context) && realRecognizer(context) != null) langs.forEach { add(Attempt(Way.SERVICE_ONLINE, it)) }
             if (!onlineOnly) {
                 if (onDeviceAvailable()) langs.forEach { add(Attempt(Way.ON_DEVICE, it)) }
                 langs.forEach { add(Attempt(Way.SYSTEM_DEFAULT, it)) }

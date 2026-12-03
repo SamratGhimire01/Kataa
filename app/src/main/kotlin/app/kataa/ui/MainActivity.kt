@@ -970,7 +970,7 @@ class MainActivity : ComponentActivity() {
                 cats.chunked(3).forEach { row -> shelves.addView(shelf(row, n)); n += row.size }
                 val lockedIds = if (app.privateUnlocked) emptySet() else priv
                 val showAll = { recent.removeAllViews(); addMemoryRows(recent, mem, lockedIds) }
-                if (cats.isEmpty()) shelves.addView(folderTiles(mem) { title, items ->
+                if (cats.isEmpty()) shelves.addView(folderTiles(mem, priv) { title, items ->
                     recent.removeAllViews()
                     recent.addView(ui.text(15f, 800, look.accent).apply {
                         text = "‹ All  ·  $title"; setPadding(0, ui.dpi(22f), 0, ui.dpi(6f)); setOnClickListener { showAll() }
@@ -984,10 +984,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Four colour folders at the top of Memories: Things, Reminders, Private, Notes. Tap one to filter the list below. */
-    private fun folderTiles(mem: List<Memory>, onOpen: (String, List<Memory>) -> Unit): View {
-        val things = mem.filter { it.kind == MemoryKind.OBJECT_LOCATION && !Secrets.looksSecret(it) }
-        val reminders = mem.filter { it.kind == MemoryKind.REMINDER }
-        val priv = mem.filter { Secrets.looksSecret(it) }
+    private fun folderTiles(mem: List<Memory>, privIds: Set<Long>, onOpen: (String, List<Memory>) -> Unit): View {
+        fun isPriv(m: Memory) = m.id in privIds || Secrets.looksSecret(m)
+        val priv = mem.filter(::isPriv)
+        val things = mem.filter { it.kind == MemoryKind.OBJECT_LOCATION && !isPriv(it) }
+        val reminders = mem.filter { it.kind == MemoryKind.REMINDER && !isPriv(it) }
         val taken = (things + reminders + priv).map { it.id }.toSet()
         val notes = mem.filter { it.id !in taken }
         data class Tile(val name: String, val sub: String, val icon: Int, val color: Int, val items: List<Memory>)

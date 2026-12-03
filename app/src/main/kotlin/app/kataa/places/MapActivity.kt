@@ -81,7 +81,7 @@ class MapActivity : ComponentActivity() {
             setOnClickListener { setSearching(true) }
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { if (searching) showSearchList(s?.toString().orEmpty()) }
+                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { if (searching && s?.toString() != lastSearched) showSearchList(s?.toString().orEmpty()) }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
@@ -138,8 +138,9 @@ class MapActivity : ComponentActivity() {
             text = "Save place"; background = ui.accentFill(); setPadding(0, ui.dpi(17f), 0, ui.dpi(17f))
             setOnClickListener { savePlace() }; ui.pressable(this)
         }
+        saveBtn = save
         myPlacesLink = ui.text(15f, 800, look.accent, Gravity.CENTER).apply {
-            setPadding(0, ui.dpi(14f), 0, ui.dpi(2f)); setOnClickListener { showMyPlaces(true) }
+            setPadding(0, ui.dpi(14f), 0, ui.dpi(2f)); setOnClickListener { if (editing != null) { setEditing(null); name.setText("") } else showMyPlaces(true) }
         }
         placesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         newPlace = LinearLayout(this).apply {
@@ -221,6 +222,8 @@ class MapActivity : ComponentActivity() {
     }
 
     private lateinit var searchBox: EditText
+    private var lastSearched: String? = null
+    private lateinit var saveBtn: TextView
     private lateinit var cancel: TextView
     private lateinit var searchLayer: ScrollView
     private lateinit var sheet: LinearLayout
@@ -243,7 +246,7 @@ class MapActivity : ComponentActivity() {
         searchLayer.visibility = if (on) View.VISIBLE else View.GONE
         cancel.visibility = if (on) View.VISIBLE else View.GONE
         if (on) showSearchList(searchBox.text.toString()) else {
-            searchBox.clearFocus(); searchBox.setText("")
+            lastSearched = null; searchBox.clearFocus(); searchBox.setText("")
             getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(searchBox.windowToken, 0)
         }
     }
@@ -270,7 +273,16 @@ class MapActivity : ComponentActivity() {
         results.addView(ui.text(14f, 700, look.dim).apply { text = "Press search on the keyboard to look it up online"; setPadding(ui.dpi(4f), ui.dpi(10f), 0, ui.dpi(6f)) }.also { it.tag = "hint" })
     }
 
+    /** Editing a saved place is visible: the button says Update and the link below becomes Cancel. */
+    private fun setEditing(p: Place?) {
+        editing = p
+        saveBtn.text = if (p != null) "Update ${p.label}" else "Save place"
+        if (p != null) myPlacesLink.text = "Cancel editing"
+        else myPlacesLink.text = if (savedPlaces.isEmpty()) "No places yet" else "My places (${savedPlaces.size})"
+    }
+
     private fun showMyPlaces(on: Boolean) {
+        if (on && editing != null) setEditing(null)
         newPlace.visibility = if (on) View.GONE else View.VISIBLE
         myPlaces.visibility = if (on) View.VISIBLE else View.GONE
         locate.visibility = if (on) View.GONE else View.VISIBLE
@@ -281,6 +293,7 @@ class MapActivity : ComponentActivity() {
         val q = query.trim()
         if (q.length < 2) return
         setSearching(true)
+        lastSearched = searchBox.text.toString()
         showSearchList(q)
         results.findViewWithTag<View>("hint")?.let { results.removeView(it) }
         val status = ui.text(14.5f, 600, look.dim).apply { text = "Searching…"; setPadding(ui.dpi(4f), ui.dpi(8f), 0, ui.dpi(8f)) }
@@ -360,7 +373,7 @@ class MapActivity : ComponentActivity() {
             runCatching { Triggers.refreshGeofences(this, null, force = true) }
             runOnUiThread {
                 if (r.isFailure) { Toast.makeText(this, "Couldn't save: ${r.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show(); return@runOnUiThread }
-                editing = null
+                setEditing(null)
                 Toast.makeText(this, "Saved $label. Say \"remind me to … when I reach $label\".", Toast.LENGTH_LONG).show()
                 val retry = intent.getStringExtra(EXTRA_RETRY)
                 if (retry != null) { setResult(RESULT_OK, Intent().putExtra(EXTRA_RETRY, retry)); finish(); return@runOnUiThread }
@@ -382,8 +395,9 @@ class MapActivity : ComponentActivity() {
                 }
                 savedPlaces = places
                 if (restoreEditId >= 0) { editing = places.firstOrNull { it.id == restoreEditId }; restoreEditId = -1L }
-                myPlacesLink.text = if (places.isEmpty()) "No places yet" else "My places (${places.size})"
+                setEditing(editing?.let { e -> places.firstOrNull { it.id == e.id } })
                 placesBox.removeAllViews()
+                if (places.isEmpty()) placesBox.addView(ui.text(15f, 500, look.dim).apply { text = "Nothing saved yet. Tap + Add, move the map and name a place." })
                 places.forEach { p ->
                     placesBox.addView(LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = ui.glass(18f)
@@ -395,10 +409,18 @@ class MapActivity : ComponentActivity() {
                             setOnClickListener { showMyPlaces(false); map.moveTo(p.lat, p.lng, 17.0) }
                         }, LinearLayout.LayoutParams(0, -2, 1f))
                         addView(ui.text(14f, 800, look.accent, Gravity.CENTER).apply { text = "Edit"; minimumWidth = ui.dpi(56f); minimumHeight = ui.dpi(44f)
-                            setOnClickListener { editing = p; name.setText(p.label); map.pinRadiusM = p.radiusM; map.moveTo(p.lat, p.lng, 17.0); showMyPlaces(false)
+                            setOnClickListener { setEditing(p); name.setText(p.label); map.pinRadiusM = p.radiusM; map.moveTo(p.lat, p.lng, 17.0); showMyPlaces(false)
                                 Toast.makeText(this@MapActivity, "Move the map, then Save place", Toast.LENGTH_SHORT).show() } })
                         addView(ui.text(14f, 800, 0xFFFF8A8A.toInt(), Gravity.CENTER).apply { text = "Delete"; minimumWidth = ui.dpi(64f); minimumHeight = ui.dpi(44f)
-                            setOnClickListener { if (editing?.id == p.id) editing = null; app.cores.worker.execute { runCatching { app.cores.core.places.delete(p.id) }; runCatching { Triggers.refreshGeofences(this@MapActivity, null, force = true) }; runOnUiThread { loadPlaces(false) } } } })
+                            setOnClickListener {
+                                android.app.AlertDialog.Builder(this@MapActivity).setTitle("Delete ${p.label}?")
+                                    .setMessage("Reminders that wait for this place will stop.")
+                                    .setNegativeButton("Keep", null)
+                                    .setPositiveButton("Delete") { _, _ ->
+                                        if (editing?.id == p.id) setEditing(null)
+                                        app.cores.worker.execute { runCatching { app.cores.core.places.delete(p.id) }; runCatching { Triggers.refreshGeofences(this@MapActivity, null, force = true) }; runOnUiThread { loadPlaces(false) } }
+                                    }.show()
+                            } })
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
                 }
             }
