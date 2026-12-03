@@ -67,103 +67,229 @@ class MapActivity : ComponentActivity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(look.bg) }
         map = TileMapView(this).apply { dark = !look.light; accent = look.accent; onMoved = { updateCoords() } }
-        root.addView(map, FrameLayout.LayoutParams(-1, -1))
+        val mapParams = FrameLayout.LayoutParams(-1, -1)
+        root.addView(map, mapParams)
 
-        val back = ui.icon(R.drawable.ic_back, 24f, look.fg).apply {
-            background = solid(23f); setPadding(ui.dpi(10f), ui.dpi(10f), ui.dpi(10f), ui.dpi(10f)); contentDescription = "Back"
-            setOnClickListener { finish() }
-        }
+        // Search pill on top of the map. Tapping it opens the full-screen search; the rest of the screen steps aside.
         val search = EditText(this).apply {
-            hint = "Search a place (Kathmandu Model College)"; setHintTextColor(look.dim); setTextColor(look.fg); textSize = 15f
+            hint = "Search a place or address"; setHintTextColor(look.dim); setTextColor(look.fg); textSize = 16f
             typeface = look.font(this@MapActivity, 600); isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_SEARCH
-            background = solid(23f); setPadding(ui.dpi(16f), ui.dpi(10f), ui.dpi(16f), ui.dpi(10f))
+            background = solid(27f); setPadding(ui.dpi(48f), ui.dpi(12f), ui.dpi(18f), ui.dpi(12f))
             setOnEditorActionListener { v, _, _ -> searchPlaces(v.text.toString()); true }
-        }
-        val me = ui.text(14f, 700).apply {
-            text = "Me"; background = solid(23f); setPadding(ui.dpi(16f), ui.dpi(11f), ui.dpi(16f), ui.dpi(11f)); contentDescription = "My location"
-            setOnClickListener { goToMe() }
-        }
-        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = solid(16f); visibility = View.GONE
-            setPadding(ui.dpi(14f), ui.dpi(6f), ui.dpi(14f), ui.dpi(6f)) }
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(LinearLayout(this@MapActivity).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(back, LinearLayout.LayoutParams(ui.dpi(46f), ui.dpi(46f)))
-                addView(search, LinearLayout.LayoutParams(0, ui.dpi(46f), 1f).apply { leftMargin = ui.dpi(8f); rightMargin = ui.dpi(8f) })
-                addView(me, LinearLayout.LayoutParams(-2, ui.dpi(46f)))
+            setOnFocusChangeListener { _, focused -> if (focused) setSearching(true) }
+            setOnClickListener { setSearching(true) }
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { if (searching) showSearchList(s?.toString().orEmpty()) }
+                override fun afterTextChanged(s: android.text.Editable?) {}
             })
-            addView(results, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(8f) })
         }
-        val topParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { leftMargin = ui.dpi(12f); rightMargin = ui.dpi(12f); topMargin = ui.dpi(12f) }
-        root.addView(topBar, topParams)
+        searchBox = search
+        val searchIcon = ui.icon(R.drawable.ic_search, 21f, look.dim)
+        cancel = ui.text(16f, 800, look.accent).apply { text = "Cancel"; visibility = View.GONE; setOnClickListener { setSearching(false) } }
+        val topBar = FrameLayout(this).apply {
+            addView(search, FrameLayout.LayoutParams(-1, ui.dpi(54f)))
+            addView(searchIcon, FrameLayout.LayoutParams(ui.dpi(21f), ui.dpi(21f), Gravity.CENTER_VERTICAL).apply { leftMargin = ui.dpi(18f) })
+        }
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(topBar, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(cancel, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dpi(12f) })
+        }
+        val topParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { leftMargin = ui.dpi(16f); rightMargin = ui.dpi(16f); topMargin = ui.dpi(12f) }
 
-        // The sheet at the bottom: name, radius, save, my places.
+        // Full-screen search: your places first, then what the online search finds. Covers the map entirely.
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.dpi(16f), 0, ui.dpi(16f), ui.dpi(24f)) }
+        searchLayer = ScrollView(this).apply { setBackgroundColor(look.bg); visibility = View.GONE; addView(results) }
+        val searchParams = FrameLayout.LayoutParams(-1, -1).apply { topMargin = ui.dpi(90f) }
+
+        // The sheet: name, quick names, how close, save. Raw coordinates are never shown.
         name = EditText(this).apply {
-            hint = "Name this place (Gym, Didi's house)"; setHintTextColor(look.dim); setTextColor(look.fg); textSize = 16f
-            typeface = look.font(this@MapActivity, 600); isSingleLine = true
-            background = solid(18f); setPadding(ui.dpi(16f), ui.dpi(12f), ui.dpi(16f), ui.dpi(12f))
+            hint = "Name this place"; setHintTextColor(look.dim); setTextColor(look.fg); textSize = 18f
+            typeface = look.font(this@MapActivity, 800); isSingleLine = true
+            background = solid(18f); setPadding(ui.dpi(16f), ui.dpi(14f), ui.dpi(16f), ui.dpi(14f))
             setText(intent.getStringExtra(EXTRA_NAME) ?: "")
         }
-        coords = ui.text(12.5f, 500, look.dim)
-        radiusText = ui.text(14f, 600)
-        val radii = LinearLayout(this).apply {
+        val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            for (r in listOf(150, 200, 500, 1000)) addView(ui.text(14f, 700, look.fg, Gravity.CENTER).apply {
-                text = "$r m"; background = solid(14f); setPadding(ui.dpi(14f), ui.dpi(8f), ui.dpi(14f), ui.dpi(8f))
-                setOnClickListener { map.pinRadiusM = r.toDouble(); updateCoords() }
+            for (n in listOf("Home", "Work", "Gym", "Shop")) addView(ui.text(14f, 700, look.fg, Gravity.CENTER).apply {
+                text = n; background = solid(18f); setPadding(ui.dpi(15f), ui.dpi(9f), ui.dpi(15f), ui.dpi(9f))
+                setOnClickListener { name.setText(n); name.setSelection(n.length) }
+                ui.pressable(this)
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ui.dpi(8f) })
         }
-        val save = ui.text(16f, 800, look.onAccent, Gravity.CENTER).apply {
-            text = "Save place"; background = ui.accentFill(); setPadding(0, ui.dpi(14f), 0, ui.dpi(14f))
-            setOnClickListener { savePlace() }
+        radiusText = ui.text(15f, 800)
+        radiusValue = ui.text(18f, 800, look.accent, Gravity.END)
+        walkText = ui.text(13.5f, 500, look.dim)
+        val slider = android.widget.SeekBar(this).apply {
+            max = (MAX_RADIUS - MIN_RADIUS) / STEP
+            progress = (200 - MIN_RADIUS) / STEP
+            progressTintList = android.content.res.ColorStateList.valueOf(look.accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, user: Boolean) { map.pinRadiusM = (MIN_RADIUS + p * STEP).toDouble(); updateCoords() }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+            })
+        }
+        radiusSlider = slider
+        val save = ui.text(17f, 800, look.onAccent, Gravity.CENTER).apply {
+            text = "Save place"; background = ui.accentFill(); setPadding(0, ui.dpi(17f), 0, ui.dpi(17f))
+            setOnClickListener { savePlace() }; ui.pressable(this)
+        }
+        myPlacesLink = ui.text(15f, 800, look.accent, Gravity.CENTER).apply {
+            setPadding(0, ui.dpi(14f), 0, ui.dpi(2f)); setOnClickListener { showMyPlaces(true) }
         }
         placesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val sheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = solid(26f)
-            setPadding(ui.dpi(18f), ui.dpi(16f), ui.dpi(18f), ui.dpi(16f))
-            addView(ui.text(13f, 600, look.dim).apply { text = "Move the map so the pin sits on the place" })
+        newPlace = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ui.text(14f, 700, look.dim).apply { text = "Move the map to place the pin" })
             addView(name, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(10f) })
-            addView(coords, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(6f) })
-            addView(radiusText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(10f) })
-            addView(radii, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(6f) })
+            addView(quick, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(12f) })
+            addView(LinearLayout(this@MapActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(radiusText, LinearLayout.LayoutParams(0, -2, 1f)); addView(radiusValue, LinearLayout.LayoutParams(-2, -2))
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(16f) })
+            addView(slider, LinearLayout.LayoutParams(-1, ui.dpi(36f)))
+            addView(walkText)
             addView(save, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dpi(14f) })
-            addView(ScrollView(this@MapActivity).apply { addView(placesBox) }, LinearLayout.LayoutParams(-1, ui.dpi(150f)).apply { topMargin = ui.dpi(10f) })
+            addView(myPlacesLink, LinearLayout.LayoutParams(-1, -2))
+        }
+        myPlaces = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            addView(LinearLayout(this@MapActivity).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(ui.text(22f, 800).apply { text = "My places" }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(ui.text(15f, 800, look.accent).apply { text = "+ Add"; setPadding(ui.dpi(12f), ui.dpi(8f), 0, ui.dpi(8f)); setOnClickListener { showMyPlaces(false) } })
+            })
+            addView(ScrollView(this@MapActivity).apply { addView(placesBox) }, LinearLayout.LayoutParams(-1, ui.dpi(300f)).apply { topMargin = ui.dpi(10f) })
+        }
+        sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = solid(30f)
+            setPadding(ui.dpi(20f), ui.dpi(12f), ui.dpi(20f), ui.dpi(18f))
+            addView(View(this@MapActivity).apply { background = GradientDrawable().apply { cornerRadius = ui.dp(3f); setColor(look.dim and 0x00FFFFFF or 0x80000000.toInt()) } },
+                LinearLayout.LayoutParams(ui.dpi(40f), ui.dpi(5f)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = ui.dpi(12f) })
+            addView(newPlace); addView(myPlaces)
         }
         val sheetParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = ui.dpi(12f); rightMargin = ui.dpi(12f); bottomMargin = ui.dpi(12f) }
+
+        // The "me" button sits just above the sheet, bottom right, big enough to hit one-handed.
+        locate = ui.icon(R.drawable.ic_locate, 26f, look.onAccent).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(look.accent) }; elevation = ui.dp(6f)
+            setPadding(ui.dpi(13f), ui.dpi(13f), ui.dpi(13f), ui.dpi(13f)); contentDescription = "My location"
+            setOnClickListener { goToMe() }; ui.pressable(this)
+        }
+        val locParams = FrameLayout.LayoutParams(ui.dpi(52f), ui.dpi(52f), Gravity.BOTTOM or Gravity.END).apply { rightMargin = ui.dpi(16f) }
+
+        root.addView(searchLayer, searchParams)
+        root.addView(topRow, topParams)
+        root.addView(locate, locParams)
         root.addView(sheet, sheetParams)
         setContentView(root)
+        // The map stops where the sheet starts, so the pin (the map's centre) is never hidden under it.
+        sheet.addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
+            val h = b - t + sheetParams.bottomMargin
+            if (mapParams.bottomMargin != h - ui.dpi(24f)) { mapParams.bottomMargin = (h - ui.dpi(24f)).coerceAtLeast(0); map.layoutParams = mapParams }
+            locParams.bottomMargin = h + ui.dpi(8f); locate.layoutParams = locParams
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
             topParams.topMargin = bars.top + ui.dpi(12f)
+            searchParams.topMargin = bars.top + ui.dpi(78f)
             sheetParams.bottomMargin = bars.bottom + ui.dpi(12f)
             root.requestLayout(); insets
         }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    searching -> setSearching(false)
+                    myPlaces.visibility == View.VISIBLE -> showMyPlaces(false)
+                    else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+                }
+            }
+        })
         updateCoords()
         loadPlaces(centerOnFirst = true)
+    }
+
+    private lateinit var searchBox: EditText
+    private lateinit var cancel: TextView
+    private lateinit var searchLayer: ScrollView
+    private lateinit var sheet: LinearLayout
+    private lateinit var newPlace: LinearLayout
+    private lateinit var myPlaces: LinearLayout
+    private lateinit var myPlacesLink: TextView
+    private lateinit var radiusValue: TextView
+    private lateinit var walkText: TextView
+    private lateinit var radiusSlider: android.widget.SeekBar
+    private lateinit var locate: View
+    private var searching = false
+    private var savedPlaces: List<Place> = emptyList()
+
+    /** Search mode: the sheet, the pin and the buttons step aside and only your places and results show. */
+    private fun setSearching(on: Boolean) {
+        if (searching == on) return
+        searching = on
+        val vis = if (on) View.GONE else View.VISIBLE
+        sheet.visibility = vis; locate.visibility = vis; map.visibility = vis
+        searchLayer.visibility = if (on) View.VISIBLE else View.GONE
+        cancel.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) showSearchList(searchBox.text.toString()) else {
+            searchBox.clearFocus(); searchBox.setText("")
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(searchBox.windowToken, 0)
+        }
+    }
+
+    private fun resultRow(title: String, sub: String, onTap: () -> Unit): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; background = ui.glass(18f)
+        setPadding(ui.dpi(16f), ui.dpi(13f), ui.dpi(16f), ui.dpi(13f))
+        addView(ui.text(16.5f, 800).apply { text = title; maxLines = 2 })
+        if (sub.isNotBlank()) addView(ui.text(13.5f, 500, look.dim).apply { text = sub })
+        setOnClickListener { onTap() }; ui.pressable(this)
+    }.also { it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) } }
+
+    private fun showSearchList(q: String) {
+        results.removeAllViews()
+        val mine = savedPlaces.filter { q.isBlank() || it.label.contains(q.trim(), ignoreCase = true) }
+        if (mine.isNotEmpty()) {
+            results.addView(ui.text(12f, 800, look.accent).apply { text = "YOUR PLACES"; letterSpacing = 0.14f; setPadding(ui.dpi(4f), ui.dpi(6f), 0, ui.dpi(10f)) })
+            mine.forEach { p -> results.addView(resultRow(p.label, "Saved · ${p.radiusM.toInt()} m") { map.moveTo(p.lat, p.lng, 17.0); setSearching(false) }) }
+        }
+        if (q.trim().length < 2) {
+            if (mine.isEmpty()) results.addView(ui.text(15f, 500, look.dim).apply { text = "Type a shop, a street or a town. Your saved places show here."; setPadding(ui.dpi(4f), ui.dpi(8f), 0, 0) })
+            return
+        }
+        results.addView(ui.text(14f, 700, look.dim).apply { text = "Press search on the keyboard to look it up online"; setPadding(ui.dpi(4f), ui.dpi(10f), 0, ui.dpi(6f)) }.also { it.tag = "hint" })
+    }
+
+    private fun showMyPlaces(on: Boolean) {
+        newPlace.visibility = if (on) View.GONE else View.VISIBLE
+        myPlaces.visibility = if (on) View.VISIBLE else View.GONE
+        locate.visibility = if (on) View.GONE else View.VISIBLE
     }
 
     /** Looks the words up (OpenStreetMap's free search; only what you typed is sent) and shows up to six matches to tap. */
     private fun searchPlaces(query: String) {
         val q = query.trim()
         if (q.length < 2) return
-        results.removeAllViews(); results.visibility = View.VISIBLE
-        results.addView(ui.text(14f, 500, look.dim).apply { text = "Searching…" })
+        setSearching(true)
+        showSearchList(q)
+        results.findViewWithTag<View>("hint")?.let { results.removeView(it) }
+        val status = ui.text(14.5f, 600, look.dim).apply { text = "Searching…"; setPadding(ui.dpi(4f), ui.dpi(8f), 0, ui.dpi(8f)) }
+        results.addView(status)
         Thread {
             val found = runCatching { geocode(q) }.getOrNull()
             runOnUiThread {
-                results.removeAllViews()
-                if (found == null) { results.addView(ui.text(14f, 600, look.fg).apply { text = "Couldn't search. Is the internet on? You can still drag the map." }); return@runOnUiThread }
-                if (found.isEmpty()) { results.addView(ui.text(14f, 600, look.fg).apply { text = "Nothing found for \"$q\". Try fewer words or add the city." }); return@runOnUiThread }
+                if (!searching) return@runOnUiThread
+                results.removeView(status)
+                if (found == null) { results.addView(ui.text(15f, 600, look.fg).apply { text = "Couldn't search. Is the internet on? You can still move the map."; setPadding(ui.dpi(4f), ui.dpi(8f), 0, 0) }); return@runOnUiThread }
+                if (found.isEmpty()) { results.addView(ui.text(15f, 600, look.fg).apply { text = "Nothing found for \"$q\". Try fewer words or add the city."; setPadding(ui.dpi(4f), ui.dpi(8f), 0, 0) }); return@runOnUiThread }
+                results.addView(ui.text(12f, 800, look.accent).apply { text = "RESULTS"; letterSpacing = 0.14f; setPadding(ui.dpi(4f), ui.dpi(10f), 0, ui.dpi(10f)) })
                 found.forEach { r ->
-                    results.addView(ui.text(14.5f, 600, look.fg).apply {
-                        text = r.label; setPadding(0, ui.dpi(10f), 0, ui.dpi(10f)); maxLines = 2
-                        setOnClickListener {
-                            map.moveTo(r.lat, r.lng, 17.0)
-                            if (name.text.isNullOrBlank()) name.setText(r.short)
-                            results.visibility = View.GONE
-                            Toast.makeText(this@MapActivity, "Check the pin, name it, then Save place", Toast.LENGTH_LONG).show()
-                        }
+                    results.addView(resultRow(r.short, r.label.substringAfter(',', "").trim()) {
+                        map.moveTo(r.lat, r.lng, 17.0)
+                        if (name.text.isNullOrBlank()) name.setText(r.short)
+                        setSearching(false)
                     })
                 }
             }
@@ -186,8 +312,15 @@ class MapActivity : ComponentActivity() {
     }
 
     private fun updateCoords() {
-        coords.text = "%.6f, %.6f".format(java.util.Locale.ROOT, map.centerLat, map.centerLng)
-        radiusText.text = "Reminders fire within ${map.pinRadiusM.toInt()} m"
+        val r = map.pinRadiusM.toInt()
+        radiusText.text = "Remind me within"
+        radiusValue.text = "$r m"
+        val min = (r / 80).coerceAtLeast(1)
+        walkText.text = "About $min minute${if (min > 1) "s" else ""} on foot. Bigger means an earlier heads up."
+        if (::radiusSlider.isInitialized) {
+            val p = ((r - MIN_RADIUS) / STEP).coerceIn(0, radiusSlider.max)
+            if (radiusSlider.progress != p) radiusSlider.progress = p
+        }
     }
 
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -239,25 +372,34 @@ class MapActivity : ComponentActivity() {
                     last != null -> map.moveTo(last.latitude, last.longitude, 16.0)
                     places.isNotEmpty() -> map.moveTo(places.first().lat, places.first().lng, 15.0)
                 }
+                savedPlaces = places
+                myPlacesLink.text = if (places.isEmpty()) "No places yet" else "My places (${places.size})"
                 placesBox.removeAllViews()
-                placesBox.addView(ui.text(14f, 700).apply { text = if (places.isEmpty()) "No places yet. Search or move the map, name it, Save place." else "My places (${places.size})" })
                 places.forEach { p ->
                     placesBox.addView(LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, ui.dpi(8f), 0, ui.dpi(8f))
-                        addView(ui.text(15f, 600).apply { text = p.label; setOnClickListener { map.moveTo(p.lat, p.lng, 17.0) } }, LinearLayout.LayoutParams(0, -2, 1f))
-                        addView(ui.text(13.5f, 700, look.accent).apply { text = "Edit"; setPadding(ui.dpi(10f), 0, ui.dpi(10f), 0)
-                            setOnClickListener { editing = p; name.setText(p.label); map.pinRadiusM = p.radiusM; map.moveTo(p.lat, p.lng, 17.0)
-                                Toast.makeText(this@MapActivity, "Drag the map, then Save place", Toast.LENGTH_SHORT).show() } })
-                        addView(ui.text(13.5f, 700, look.dim).apply { text = "Delete"; setPadding(ui.dpi(10f), 0, 0, 0)
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = ui.glass(18f)
+                        setPadding(ui.dpi(16f), ui.dpi(8f), ui.dpi(6f), ui.dpi(8f))
+                        addView(LinearLayout(this@MapActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(ui.text(16.5f, 800).apply { text = p.label })
+                            addView(ui.text(13.5f, 500, look.dim).apply { text = "within ${p.radiusM.toInt()} m" })
+                            setOnClickListener { showMyPlaces(false); map.moveTo(p.lat, p.lng, 17.0) }
+                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                        addView(ui.text(14f, 800, look.accent, Gravity.CENTER).apply { text = "Edit"; minimumWidth = ui.dpi(56f); minimumHeight = ui.dpi(44f)
+                            setOnClickListener { editing = p; name.setText(p.label); map.pinRadiusM = p.radiusM; map.moveTo(p.lat, p.lng, 17.0); showMyPlaces(false)
+                                Toast.makeText(this@MapActivity, "Move the map, then Save place", Toast.LENGTH_SHORT).show() } })
+                        addView(ui.text(14f, 800, 0xFFFF8A8A.toInt(), Gravity.CENTER).apply { text = "Delete"; minimumWidth = ui.dpi(64f); minimumHeight = ui.dpi(44f)
                             setOnClickListener { app.cores.worker.execute { runCatching { app.cores.core.places.delete(p.id) }; runCatching { Triggers.refreshGeofences(this@MapActivity, null, force = true) }; runOnUiThread { loadPlaces(false) } } } })
-                    })
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
                 }
             }
         }
     }
 
     companion object {
+        private const val MIN_RADIUS = 150
+        private const val MAX_RADIUS = 1000
+        private const val STEP = 50
         const val EXTRA_NAME = "app.kataa.extra.PLACE_NAME"
         /** What the user said that needed this place; said again after saving so the reminder gets its place. */
         const val EXTRA_RETRY = "app.kataa.extra.RETRY"
