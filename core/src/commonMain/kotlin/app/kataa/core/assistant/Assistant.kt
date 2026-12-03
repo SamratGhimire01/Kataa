@@ -165,7 +165,8 @@ class Assistant(private val core: KataaCore) {
             val cleaned = app.kataa.core.nlu.Rude.clean(raw)
             val left = Text.normalize(cleaned).split(' ').filter { it.isNotBlank() }
             // Nothing meaningful left ("what the ___", "you ___"): skip it.
-            if (left.size < 2 || left.last() in DANGLING) return Reply.RudeSkipped
+            val cleanedText = left.joinToString(" ")
+            if ((left.size < 2 && cleanedText !in BARE_COMMANDS) || left.last() in DANGLING || EMPTY_REMIND.matches(cleanedText)) return Reply.RudeSkipped
             return handle(cleaned, ctx.copy(filterRude = false))
         }
         val said = Text.normalize(raw)
@@ -1237,6 +1238,8 @@ class Assistant(private val core: KataaCore) {
     }
 }
 
+private val BARE_COMMANDS = setOf("undo", "cancel", "stop", "yes", "no", "delete")
+private val EMPTY_REMIND = Regex("^(?:please )?remind me(?: to)?(?: (?:today|tomorrow|tonight|at .*|in .*|on .*))?$")
 private val DANGLING = setOf("the", "a", "an", "my", "is", "are", "was", "to", "of", "this", "that", "it", "you", "me", "off", "up", "your")
 
 /** A save that carries a password or PIN: never asked about out loud, never filtered. */

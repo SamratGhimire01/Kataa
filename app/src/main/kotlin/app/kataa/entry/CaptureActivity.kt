@@ -192,7 +192,7 @@ class CaptureActivity : ComponentActivity() {
 
     private fun needsMainScreen(r: Reply): Boolean = when (r) {
         Reply.ListeningForIdea, is Reply.ListeningForList, Reply.ListeningForJournal, is Reply.PickTime, is Reply.ConfirmSecret,
-        is Reply.NeedsPlace -> true
+        is Reply.NeedsPlace, is Reply.ConfirmHeard, is Reply.WhichOne -> true
         is Reply.NotFound -> r.askFor != null
         is Reply.Several -> r.replies.any(::needsMainScreen)
         else -> false

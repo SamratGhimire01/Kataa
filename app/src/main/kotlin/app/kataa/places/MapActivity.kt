@@ -60,6 +60,7 @@ class MapActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         look = Look.current(this)
+        restoreEditId = savedInstanceState?.getLong("editing", -1L) ?: -1L
         ui = Ui(this, look)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION") run { window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT }
@@ -127,7 +128,7 @@ class MapActivity : ComponentActivity() {
             progressTintList = android.content.res.ColorStateList.valueOf(look.accent)
             thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, user: Boolean) { map.pinRadiusM = (MIN_RADIUS + p * STEP).toDouble(); updateCoords() }
+                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, user: Boolean) { if (!user) return; map.pinRadiusM = (MIN_RADIUS + p * STEP).toDouble(); updateCoords() }
                 override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
                 override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
             })
@@ -210,6 +211,13 @@ class MapActivity : ComponentActivity() {
         })
         updateCoords()
         loadPlaces(centerOnFirst = true)
+    }
+
+    private var restoreEditId = -1L
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong("editing", editing?.id ?: -1L)
     }
 
     private lateinit var searchBox: EditText
@@ -373,6 +381,7 @@ class MapActivity : ComponentActivity() {
                     places.isNotEmpty() -> map.moveTo(places.first().lat, places.first().lng, 15.0)
                 }
                 savedPlaces = places
+                if (restoreEditId >= 0) { editing = places.firstOrNull { it.id == restoreEditId }; restoreEditId = -1L }
                 myPlacesLink.text = if (places.isEmpty()) "No places yet" else "My places (${places.size})"
                 placesBox.removeAllViews()
                 places.forEach { p ->
@@ -389,7 +398,7 @@ class MapActivity : ComponentActivity() {
                             setOnClickListener { editing = p; name.setText(p.label); map.pinRadiusM = p.radiusM; map.moveTo(p.lat, p.lng, 17.0); showMyPlaces(false)
                                 Toast.makeText(this@MapActivity, "Move the map, then Save place", Toast.LENGTH_SHORT).show() } })
                         addView(ui.text(14f, 800, 0xFFFF8A8A.toInt(), Gravity.CENTER).apply { text = "Delete"; minimumWidth = ui.dpi(64f); minimumHeight = ui.dpi(44f)
-                            setOnClickListener { app.cores.worker.execute { runCatching { app.cores.core.places.delete(p.id) }; runCatching { Triggers.refreshGeofences(this@MapActivity, null, force = true) }; runOnUiThread { loadPlaces(false) } } } })
+                            setOnClickListener { if (editing?.id == p.id) editing = null; app.cores.worker.execute { runCatching { app.cores.core.places.delete(p.id) }; runCatching { Triggers.refreshGeofences(this@MapActivity, null, force = true) }; runOnUiThread { loadPlaces(false) } } } })
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
                 }
             }

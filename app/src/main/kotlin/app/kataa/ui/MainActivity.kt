@@ -641,7 +641,7 @@ class MainActivity : ComponentActivity() {
                 // One sentence, several things: show an answer if one was asked, else one "Done" for all.
                 // A question Kataa asked (AM or PM? is this password right? where is it?) needs its card.
                 val asks = r.replies.lastOrNull {
-                    it is Reply.PickTime || it is Reply.ConfirmSecret || it is Reply.NeedsPlace || it is Reply.NeedsTime ||
+                    it is Reply.PickTime || it is Reply.ConfirmSecret || it is Reply.NeedsPlace || it is Reply.NeedsTime || it is Reply.ConfirmHeard || it is Reply.WhichOne ||
                         it is Reply.ListeningForIdea || it is Reply.ListeningForList || it is Reply.ListeningForJournal || (it is Reply.NotFound && it.askFor != null)
                 }
                 val answer = r.replies.firstOrNull { it is Reply.Answer || it is Reply.NeedsUnlock || it is Reply.NotFound }

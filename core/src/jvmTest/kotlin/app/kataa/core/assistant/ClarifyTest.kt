@@ -60,4 +60,11 @@ class ClarifyTest {
         val saved = core.assistant.handle("I like tea", ctx("unsure" to false))
         assertTrue(saved is Reply.Saved, "$saved")
     }
+
+    @Test fun rudeWordsDoNotEatCommandsOrLeaveEmptyReminders() {
+        say("my bike key is in the shed")
+        assertTrue(say("fuck undo") !is Reply.RudeSkipped)
+        assertEquals(Reply.RudeSkipped, say("remind me to piss off tomorrow"))
+        assertFalse(core.memories.recent(10).any { it.body.contains("Remind me to tomorrow") })
+    }
 }
