@@ -51,6 +51,12 @@ data class AssistantContext(
     /** True after biometric unlock: private memories may be shown. */
     val privateUnlocked: Boolean = false,
     val source: Source = Source.VOICE,
+    /** Rude words are left out before anything is saved (Settings switch). */
+    val filterRude: Boolean = true,
+    /** Ask "which key?" when a general question matches several saved things (Settings switch). */
+    val askWhich: Boolean = true,
+    /** Ask "did you mean this?" before saving a very short spoken note the rules cannot place (Settings switch). */
+    val askUnsure: Boolean = true,
 )
 
 /** Everything the UI needs to show the result of one utterance. */
@@ -124,6 +130,12 @@ sealed interface Reply {
     data class JournalShown(val day: JournalDay, val label: String, val tasksDone: List<ListItem>, val saved: Memory? = null) : Reply
     /** "Show me everything": the app opens the timeline (every memory, list and journal day, by date). */
     data object Timeline : Reply
+    /** Only rude words were said: nothing is saved. */
+    data object RudeSkipped : Reply
+    /** "where is my key" with several keys saved: tap which one. */
+    data class WhichOne(val subject: String, val options: List<Memory>) : Reply
+    /** A very short spoken note that the rules could not place: confirm it before it is saved. */
+    data class ConfirmHeard(val text: String) : Reply
     /** "ok thanks", "hello": nothing to save or search. [said] is the normalized text. */
     data class SmallTalk(val said: String) : Reply
 }
@@ -149,6 +161,13 @@ class Assistant(private val core: KataaCore) {
     @kotlin.concurrent.Volatile var mind: Mind? = null
 
     fun handle(raw: String, ctx: AssistantContext): Reply {
+        if (ctx.filterRude && app.kataa.core.nlu.Rude.has(raw)) {
+            val cleaned = app.kataa.core.nlu.Rude.clean(raw)
+            val left = Text.normalize(cleaned).split(' ').filter { it.isNotBlank() }
+            // Nothing meaningful left ("what the ___", "you ___"): skip it.
+            if (left.size < 2 || left.last() in DANGLING) return Reply.RudeSkipped
+            return handle(cleaned, ctx.copy(filterRude = false))
+        }
         val said = Text.normalize(raw)
         if (SMALL_TALK.matches(said)) return Reply.SmallTalk(said)
         val plain = Text.stripFillers(said).replace(Regex("^(?:please|ok|okay) "), "")
@@ -716,6 +735,9 @@ class Assistant(private val core: KataaCore) {
         }
         // "I bought milk": ticks "Buy milk" on today's list (and is kept as a log too).
         val ticked = if (u.secret == null && !u.replacesOld && Regex("^(?:i|we) ").containsMatchIn(Text.normalize(raw))) tickFromLog(raw, ctx) else null
+        // A very short spoken note the rules could not place ("tomorrow is cold"): ask before saving a possible mishearing.
+        if (ticked == null && confirmed.not() && ctx.askUnsure && ctx.source == Source.VOICE && u.kind == MemoryKind.NOTE && u.secret == null &&
+            raw.trim().split(Regex("\\s+")).size <= 3) return Reply.ConfirmHeard(raw.trim())
         // Logs ("I took my meds") repeat on purpose; everything else is stored once.
         val isLog = u.kind == MemoryKind.FACT && !u.replacesOld
         if (!isLog) duplicateOf(u.body)?.let { return Reply.AlreadySaved(it) }
@@ -961,6 +983,19 @@ class Assistant(private val core: KataaCore) {
         }
     }
 
+    /** "where is my key": one general word that matches several different saved things becomes a "which one?" question. */
+    private fun whichOne(subject: String): Reply? {
+        val word = Text.normalize(subject).trim()
+        if (word.isEmpty() || word.contains(' ')) return null
+        val stem = word.removeSuffix("s")
+        val hits = core.search.search(subject, SearchOptions(limit = 10, includePrivate = false)).hits.map { it.memory }
+        val options = hits.filter { m ->
+            m.kind == MemoryKind.OBJECT_LOCATION &&
+                Text.normalize(m.body).split(' ').any { it.removeSuffix("s") == stem }
+        }.distinctBy { ObjectLocation.extract(Text.normalize(it.body))?.subjectKey ?: it.id.toString() }.take(4)
+        return if (options.size >= 2) Reply.WhichOne(word, options) else null
+    }
+
     private fun ask(u: Understanding.Ask, ctx: AssistantContext): Reply {
         if (u.type == QuestionType.DID_I && u.subject != null) {
             val tz = ctx.timeZone
@@ -972,6 +1007,7 @@ class Assistant(private val core: KataaCore) {
                 ?.firstOrNull { it.createdAt in from until to }
             return Reply.DidIAnswer(done = latest != null, memory = latest)
         }
+        if (u.type == QuestionType.WHERE && u.subject != null && ctx.askWhich) whichOne(u.subject!!)?.let { return it }
         if (u.type == QuestionType.WHERE && u.subject != null) {
             core.memories.historyFor(u.subject)?.let { h ->
                 // "where is my wifi password": a private memory is never shown before unlock.
@@ -1200,3 +1236,8 @@ class Assistant(private val core: KataaCore) {
         private val LOCATION_ONLY = Regex("^(?:in|inside|on|under|behind|beside|next to|near|by|at|in front of|on top of|with)\\b")
     }
 }
+
+private val DANGLING = setOf("the", "a", "an", "my", "is", "are", "was", "to", "of", "this", "that", "it", "you", "me", "off", "up", "your")
+
+/** A save that carries a password or PIN: never asked about out loud, never filtered. */
+private fun Understanding.Save.isSecretLike(): Boolean = secret != null

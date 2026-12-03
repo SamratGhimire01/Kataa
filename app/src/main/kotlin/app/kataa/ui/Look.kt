@@ -69,6 +69,12 @@ enum class Look(
         fun setRingAll(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ring_all", on).apply()
         }
+        fun filterRude(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("filter_rude", true)
+        fun setFilterRude(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("filter_rude", on).apply() }
+        fun askWhich(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ask_which", true)
+        fun setAskWhich(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ask_which", on).apply() }
+        fun askUnsure(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ask_unsure", true)
+        fun setAskUnsure(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("ask_unsure", on).apply() }
         /** Alarm sound plays even when the phone's switch is on vibrate. */
         fun ringInVibrate(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("ring_in_vibrate", true)
         fun setRingInVibrate(context: Context, on: Boolean) {

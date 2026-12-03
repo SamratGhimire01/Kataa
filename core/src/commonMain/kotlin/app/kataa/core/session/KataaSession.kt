@@ -199,6 +199,11 @@ class KataaSession(
         if (_state.value is KataaState.Done || _state.value is KataaState.Failed) _state.value = KataaState.Idle
     }
 
+    @kotlin.concurrent.Volatile private var confirmedOnce = false
+
+    /** "Yes, save it" on a "did you mean this?" card: the same words again, this time without the question. */
+    fun confirmHeard(text: String) { confirmedOnce = true; submit(text, voice = true) }
+
     private fun submit(text: String, voice: Boolean) {
         _state.value = KataaState.Thinking(text)
         runOnCore {
@@ -225,7 +230,9 @@ class KataaSession(
             val c = core()
             // Spoken text is repaired first: Kataa's own phrases, and shop and place names matched by sound.
             val text = if (voice && !app.kataa.core.diag.Diagnostics.looksPrivate(text0)) app.kataa.core.nlu.SpeechFixes.fix(text0, vocabulary(c)) else text0
+            val skipAsking = confirmedOnce; confirmedOnce = false
             val ctx = context().let { if (voice) it.copy(source = app.kataa.core.model.Source.VOICE) else it.copy(source = app.kataa.core.model.Source.TEXT) }
+                .let { if (skipAsking) it.copy(askUnsure = false) else it }
             val previous = awaiting
             // The same words twice within a few seconds (a double tap, the live text and the final text both
             // arriving) are one request: show the first answer again and save nothing new.

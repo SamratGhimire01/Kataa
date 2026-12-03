@@ -1,6 +1,8 @@
 package app.kataa.ui
 
 import android.Manifest
+import app.kataa.core.nlu.ObjectLocation
+import app.kataa.core.nlu.Text as NluText
 import android.app.AlarmManager
 import android.app.AlertDialog
 import android.app.KeyguardManager
@@ -686,6 +688,9 @@ class MainActivity : ComponentActivity() {
             is Reply.NotFound -> if (r.askFor != null) askForFact(r) else showNotFound(heard)
             is Reply.ConfirmSecret -> confirmSecretCard(r)
             is Reply.PickTime -> pickTimeCard(r)
+            Reply.RudeSkipped -> showMessage(ReplyText.of(r))
+            is Reply.WhichOne -> whichOneCard(heard, r)
+            is Reply.ConfirmHeard -> confirmHeardCard(r)
             Reply.NotSaved -> showMessage(ReplyText.of(r))
             is Reply.Agenda -> { session.dismiss(); openReminders(r.label.takeIf { it != "coming up" }) }
             is Reply.TaskListReply -> { session.dismiss(); openList(r.list.key, ReplyText.of(r)) }
@@ -1233,6 +1238,20 @@ class MainActivity : ComponentActivity() {
             }.show()
         })
         list.addView(modeText, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        fun voiceSwitch(title: String, note: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+            list.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(ui.text(16f, 600).apply { text = title }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Switch(this@MainActivity).apply {
+                    isChecked = get(); thumbTintList = android.content.res.ColorStateList.valueOf(look.accent)
+                    setOnCheckedChangeListener { _, on -> set(on) }
+                })
+            }, LinearLayout.LayoutParams(-1, ui.dpi(52f)))
+            list.addView(ui.text(13.5f, 500, look.dim).apply { text = note }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dpi(8f) })
+        }
+        voiceSwitch("Ask when unsure", "A very short note I might have misheard is checked with you before it is saved.", { Look.askUnsure(this) }) { Look.setAskUnsure(this, it) }
+        voiceSwitch("Ask which one", "Several keys saved? I ask which key you mean.", { Look.askWhich(this) }) { Look.setAskWhich(this, it) }
+        voiceSwitch("Leave out rude words", "Rude words are left out of what I save. If that is all you said, nothing is saved.", { Look.filterRude(this) }) { Look.setFilterRude(this, it) }
         sectionTitle("Smart mode")
         val mindNow = app.mind
         val mindDetail = ui.text(13.5f, 500, look.dim)
@@ -1442,6 +1461,30 @@ class MainActivity : ComponentActivity() {
                 openDialog = null; session.confirmSecret(value.text.toString(), service.text.toString())
             }
             .setNegativeButton("Don't save") { _, _ -> openDialog = null; session.cancelSecret() }
+            .show()
+    }
+
+    /** "Which key?": tap the one you mean and its answer shows. */
+    private fun whichOneCard(heard: String, r: Reply.WhichOne) {
+        showMessage(ReplyText.of(r), keepOpen = true)
+        openDialog = dialog().setTitle("Which ${r.subject}?")
+            .setItems(r.options.map { it.subject?.replaceFirstChar { c -> c.uppercase() } ?: it.body }.toTypedArray()) { _, i ->
+                openDialog = null
+                val m = r.options[i]
+                val where = ObjectLocation.extract(NluText.normalize(m.body))?.location
+                showAnswer(heard, m, NluText.sentence(where ?: m.body))
+            }
+            .setNegativeButton("Never mind") { _, _ -> openDialog = null; session.forget() }
+            .setOnCancelListener { openDialog = null; session.forget() }
+            .show()
+    }
+
+    /** "Did you mean this?" for a very short note that might be a mishearing. */
+    private fun confirmHeardCard(r: Reply.ConfirmHeard) {
+        showMessage(ReplyText.of(r), keepOpen = true)
+        openDialog = dialog().setTitle("Did you mean this?").setMessage("“${r.text}”").setCancelable(false)
+            .setPositiveButton("Yes, save it") { _, _ -> openDialog = null; session.confirmHeard(r.text) }
+            .setNegativeButton("No") { _, _ -> openDialog = null; session.forget() }
             .show()
     }
 

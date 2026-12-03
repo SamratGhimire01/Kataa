@@ -61,6 +61,9 @@ object ReplyText {
         Reply.ListeningForJournal -> "I'm listening. Tell me about your day, take your time."
         is Reply.JournalShown -> journal(r)
         Reply.Timeline -> "Here's everything, newest first."
+        Reply.RudeSkipped -> "That had rude words, so I didn't save it."
+        is Reply.WhichOne -> "Which ${r.subject}?"
+        is Reply.ConfirmHeard -> "Did you mean: \"${r.text}\"?"
     }
 
     private fun agenda(r: Reply.Agenda): String {
